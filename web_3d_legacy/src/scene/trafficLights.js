@@ -1,0 +1,6 @@
+import * as THREE from 'three';
+const COLORS={red:0xf03d3d,amber:0xffb02e,green:0x39d878};
+function makeHead(scene,x,z,road){const pole=new THREE.Mesh(new THREE.CylinderGeometry(.09,.13,3.4,8),new THREE.MeshStandardMaterial({color:0x343a40}));pole.position.set(x,1.7,z);pole.castShadow=true;scene.add(pole);
+ const housing=new THREE.Mesh(new THREE.BoxGeometry(.62,1.55,.48),new THREE.MeshStandardMaterial({color:0x15191d,roughness:.6}));housing.position.set(x,3.55,z);scene.add(housing);const bulbs={};['red','amber','green'].forEach((c,i)=>{const color=COLORS[c];const bulb=new THREE.Mesh(new THREE.SphereGeometry(.18,14,10),new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.04}));bulb.position.set(x,4.02-i*.46,z+.255);scene.add(bulb);bulbs[c]=bulb;});return {road,bulbs};}
+export function createTrafficLights(scene){return [makeHead(scene,-8.1,-8.1,'road1'),makeHead(scene,8.1,8.1,'road1'),makeHead(scene,8.1,-8.1,'road2'),makeHead(scene,-8.1,8.1,'road2')];}
+export function updateTrafficLights(lights,status){for(const light of lights){const active=status?.[light.road]||'red';for(const [name,bulb] of Object.entries(light.bulbs)){const on=name===active;bulb.material.emissiveIntensity=on?1.4:.035;bulb.material.color.set(on?COLORS[name]:0x292d31);}}}

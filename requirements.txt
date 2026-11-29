@@ -1,0 +1,17 @@
+# Interface
+streamlit>=1.40
+streamlit-folium>=0.22
+folium>=0.17
+pandas>=2.0
+requests>=2.31
+# SUMO (binaires inclus dans la roue PyPI) + TraCI + outils réseau
+eclipse-sumo>=1.20
+traci>=1.20
+sumolib>=1.20
+# IoT : client MQTT (le broker est Mosquitto, installé à part)
+paho-mqtt>=2.0
+# Vision : lecture vidéo, dessin des zones, détection de mouvement
+opencv-python>=4.8
+numpy>=1.24
+# Tests
+pytest>=8.0

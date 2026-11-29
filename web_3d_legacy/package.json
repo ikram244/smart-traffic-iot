@@ -1,0 +1,9 @@
+{
+  "name": "smart-traffic-digital-twin",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {"dev":"vite --host 0.0.0.0", "build":"vite build", "preview":"vite preview --host 0.0.0.0", "test":"node --test"},
+  "dependencies": {"chart.js":"^4.4.7", "three":"^0.170.0"},
+  "devDependencies": {"vite":"^6.0.5"}
+}

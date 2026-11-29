@@ -1,0 +1,3 @@
+# Détection par intelligence artificielle (YOLO). Gros téléchargement (PyTorch, ~250 Mo) :
+# installé à part pour que le reste du projet fonctionne même sans.
+ultralytics>=8.2

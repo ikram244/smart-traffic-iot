@@ -1,0 +1,971 @@
+[
+ {
+  "id": "flow_carrefour",
+  "type": "tab",
+  "label": "Carrefour intelligent",
+  "disabled": false,
+  "info": "Feu intelligent IoT : MQTT (Mosquitto) -> tableau de bord. Importer, puis Deploy."
+ },
+ {
+  "id": "broker1",
+  "type": "mqtt-broker",
+  "name": "Mosquitto local",
+  "broker": "127.0.0.1",
+  "port": "1883",
+  "clientid": "",
+  "autoConnect": true,
+  "usetls": false,
+  "protocolVersion": "4",
+  "keepalive": "30",
+  "cleansession": true,
+  "birthTopic": "",
+  "birthQos": "0",
+  "birthPayload": "",
+  "closeTopic": "",
+  "closeQos": "0",
+  "closePayload": "",
+  "willTopic": "",
+  "willQos": "0",
+  "willPayload": ""
+ },
+ {
+  "id": "uitab1",
+  "type": "ui_tab",
+  "name": "Carrefour intelligent",
+  "icon": "dashboard",
+  "order": 1,
+  "disabled": false,
+  "hidden": false
+ },
+ {
+  "id": "uibase1",
+  "type": "ui_base",
+  "theme": {
+   "name": "theme-dark"
+  },
+  "site": {
+   "name": "Feu intelligent IoT",
+   "hideToolbar": "false",
+   "allowSwipe": "false",
+   "lockMenu": "false",
+   "allowTempTheme": "true",
+   "dateFormat": "DD/MM/YYYY",
+   "sizes": {
+    "sx": 48,
+    "sy": 48,
+    "gx": 6,
+    "gy": 6,
+    "cx": 6,
+    "cy": 6,
+    "px": 0,
+    "py": 0
+   }
+  }
+ },
+ {
+  "id": "g_feux",
+  "type": "ui_group",
+  "name": "Feux (décision du contrôleur)",
+  "tab": "uitab1",
+  "order": 1,
+  "disp": true,
+  "width": "6",
+  "collapse": false
+ },
+ {
+  "id": "g_cam",
+  "type": "ui_group",
+  "name": "Caméra (analyse vidéo)",
+  "tab": "uitab1",
+  "order": 2,
+  "disp": true,
+  "width": "6",
+  "collapse": false
+ },
+ {
+  "id": "g_traf",
+  "type": "ui_group",
+  "name": "Jumeau numérique SUMO",
+  "tab": "uitab1",
+  "order": 3,
+  "disp": true,
+  "width": "8",
+  "collapse": false
+ },
+ {
+  "id": "g_qos",
+  "type": "ui_group",
+  "name": "Qualité de service MQTT",
+  "tab": "uitab1",
+  "order": 4,
+  "disp": true,
+  "width": "8",
+  "collapse": false
+ },
+ {
+  "id": "g_esp",
+  "type": "ui_group",
+  "name": "ESP32",
+  "tab": "uitab1",
+  "order": 5,
+  "disp": true,
+  "width": "6",
+  "collapse": false
+ },
+ {
+  "id": "g_cmd",
+  "type": "ui_group",
+  "name": "Commandes",
+  "tab": "uitab1",
+  "order": 6,
+  "disp": true,
+  "width": "6",
+  "collapse": false
+ },
+ {
+  "id": "tpl_feux",
+  "type": "ui_template",
+  "z": "flow_carrefour",
+  "group": "g_feux",
+  "name": "Feux A/B",
+  "order": 1,
+  "width": "6",
+  "height": "5",
+  "format": "<style>.feu{display:inline-block;background:#111;padding:8px 10px;border-radius:10px;margin:0 14px}\n.lampe{width:30px;height:30px;border-radius:50%;margin:5px auto;background:#333}\n.r{background:#e74c3c;box-shadow:0 0 12px #e74c3c}.y{background:#f1c40f;box-shadow:0 0 12px #f1c40f}.g{background:#2ecc71;box-shadow:0 0 12px #2ecc71}</style>\n<div style=\"text-align:center\">\n <div style=\"display:inline-block;text-align:center\"><b>Axe A</b><div class=\"feu\">\n  <div class=\"lampe\" ng-class=\"{r: msg.payload.sig_a=='red'}\"></div>\n  <div class=\"lampe\" ng-class=\"{y: msg.payload.sig_a=='yellow'}\"></div>\n  <div class=\"lampe\" ng-class=\"{g: msg.payload.sig_a=='green'}\"></div></div></div>\n <div style=\"display:inline-block;text-align:center\"><b>Axe B</b><div class=\"feu\">\n  <div class=\"lampe\" ng-class=\"{r: msg.payload.sig_b=='red'}\"></div>\n  <div class=\"lampe\" ng-class=\"{y: msg.payload.sig_b=='yellow'}\"></div>\n  <div class=\"lampe\" ng-class=\"{g: msg.payload.sig_b=='green'}\"></div></div></div>\n <p style=\"font-size:13px;opacity:.85\">{{msg.payload.reason}}</p>\n</div>",
+  "storeOutMessages": true,
+  "fwdInMessages": false,
+  "resendOnRefresh": true,
+  "templateScope": "local",
+  "className": "",
+  "x": 620,
+  "y": 60,
+  "wires": [
+   []
+  ]
+ },
+ {
+  "id": "txt_phase",
+  "type": "ui_text",
+  "z": "flow_carrefour",
+  "group": "g_feux",
+  "order": 2,
+  "width": "6",
+  "height": "1",
+  "name": "Phase",
+  "label": "Phase",
+  "format": "{{msg.payload.phase}}",
+  "layout": "row-spread",
+  "className": "",
+  "x": 620,
+  "y": 100,
+  "wires": []
+ },
+ {
+  "id": "txt_src",
+  "type": "ui_text",
+  "z": "flow_carrefour",
+  "group": "g_feux",
+  "order": 3,
+  "width": "6",
+  "height": "1",
+  "name": "Source / contrôleur",
+  "label": "Source / contrôleur",
+  "format": "{{msg.payload.source}} / {{msg.payload.controleur}}",
+  "layout": "row-spread",
+  "className": "",
+  "x": 620,
+  "y": 140,
+  "wires": []
+ },
+ {
+  "id": "ch_files",
+  "type": "ui_chart",
+  "z": "flow_carrefour",
+  "name": "Files d'attente SUMO (véhicules à l'arrêt)",
+  "group": "g_traf",
+  "order": 1,
+  "width": "8",
+  "height": "4",
+  "label": "Files d'attente SUMO (véhicules à l'arrêt)",
+  "chartType": "line",
+  "legend": "true",
+  "xformat": "HH:mm:ss",
+  "interpolate": "linear",
+  "nodata": "",
+  "dot": false,
+  "ymin": "",
+  "ymax": "",
+  "removeOlder": "2",
+  "removeOlderPoints": "",
+  "removeOlderUnit": "60",
+  "cutout": 0,
+  "useOneColor": false,
+  "useUTC": false,
+  "colors": [
+   "#2ecc71",
+   "#e67e22",
+   "#3498db",
+   "#9b59b6",
+   "#e74c3c",
+   "#1abc9c",
+   "#f1c40f",
+   "#95a5a6",
+   "#34495e"
+  ],
+  "outputs": 1,
+  "useDifferentColor": false,
+  "className": "",
+  "x": 640,
+  "y": 180,
+  "wires": [
+   []
+  ]
+ },
+ {
+  "id": "fn_files",
+  "type": "function",
+  "z": "flow_carrefour",
+  "name": "files A / B",
+  "func": "const p = msg.payload;\nreturn [[{topic:'File A', payload:p.queue_a}, {topic:'File B', payload:p.queue_b}]];",
+  "outputs": 1,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 380,
+  "y": 180,
+  "wires": [
+   [
+    "ch_files"
+   ]
+  ]
+ },
+ {
+  "id": "fn_alerte",
+  "type": "function",
+  "z": "flow_carrefour",
+  "name": "alerte bouchon",
+  "func": "const p = msg.payload; const lim = 15;\nlet a = null;\nif (p.queue_a >= lim) a = 'Axe A : ' + p.queue_a + ' véhicules en file';\nelse if (p.queue_b >= lim) a = 'Axe B : ' + p.queue_b + ' véhicules en file';\nif (!a) return null;\nconst now = Date.now();\nif (now - (context.get('t') || 0) < 30000) return null;\ncontext.set('t', now);\nreturn {topic: 'Alerte bouchon', payload: a};",
+  "outputs": 1,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 380,
+  "y": 220,
+  "wires": [
+   [
+    "toast"
+   ]
+  ]
+ },
+ {
+  "id": "toast",
+  "type": "ui_toast",
+  "z": "flow_carrefour",
+  "position": "top right",
+  "displayTime": "5",
+  "highlight": "#e74c3c",
+  "sendall": true,
+  "outputs": 0,
+  "ok": "OK",
+  "cancel": "",
+  "raw": false,
+  "className": "",
+  "topic": "",
+  "name": "Alerte",
+  "x": 620,
+  "y": 220,
+  "wires": []
+ },
+ {
+  "id": "in_etat",
+  "type": "mqtt in",
+  "z": "flow_carrefour",
+  "name": "carrefour/feux/etat",
+  "topic": "carrefour/feux/etat",
+  "qos": "0",
+  "datatype": "auto-detect",
+  "broker": "broker1",
+  "nl": false,
+  "rap": true,
+  "rh": 0,
+  "inputs": 0,
+  "x": 140,
+  "y": 120,
+  "wires": [
+   [
+    "tpl_feux",
+    "txt_phase",
+    "txt_src",
+    "fn_files",
+    "fn_alerte"
+   ]
+  ]
+ },
+ {
+  "id": "ga_camA",
+  "type": "ui_gauge",
+  "z": "flow_carrefour",
+  "name": "Caméra axe A",
+  "group": "g_cam",
+  "order": 1,
+  "width": "3",
+  "height": "3",
+  "gtype": "gage",
+  "title": "Caméra axe A",
+  "label": "véhicules",
+  "format": "{{value}}",
+  "min": 0,
+  "max": 20,
+  "colors": [
+   "#2ecc71",
+   "#f1c40f",
+   "#e74c3c"
+  ],
+  "seg1": "",
+  "seg2": "",
+  "diff": false,
+  "className": "",
+  "x": 640,
+  "y": 300,
+  "wires": []
+ },
+ {
+  "id": "ga_camB",
+  "type": "ui_gauge",
+  "z": "flow_carrefour",
+  "name": "Caméra axe B",
+  "group": "g_cam",
+  "order": 2,
+  "width": "3",
+  "height": "3",
+  "gtype": "gage",
+  "title": "Caméra axe B",
+  "label": "véhicules",
+  "format": "{{value}}",
+  "min": 0,
+  "max": 20,
+  "colors": [
+   "#2ecc71",
+   "#f1c40f",
+   "#e74c3c"
+  ],
+  "seg1": "",
+  "seg2": "",
+  "diff": false,
+  "className": "",
+  "x": 640,
+  "y": 340,
+  "wires": []
+ },
+ {
+  "id": "txt_ped",
+  "type": "ui_text",
+  "z": "flow_carrefour",
+  "group": "g_cam",
+  "order": 3,
+  "width": "6",
+  "height": "1",
+  "name": "Piétons en attente",
+  "label": "Piétons en attente",
+  "format": "{{msg.payload}}",
+  "layout": "row-spread",
+  "className": "",
+  "x": 640,
+  "y": 380,
+  "wires": []
+ },
+ {
+  "id": "txt_camfile",
+  "type": "ui_text",
+  "z": "flow_carrefour",
+  "group": "g_cam",
+  "order": 4,
+  "width": "6",
+  "height": "1",
+  "name": "À l'arrêt A / B",
+  "label": "À l'arrêt A / B",
+  "format": "{{msg.payload}}",
+  "layout": "row-spread",
+  "className": "",
+  "x": 640,
+  "y": 420,
+  "wires": []
+ },
+ {
+  "id": "ch_cam",
+  "type": "ui_chart",
+  "z": "flow_carrefour",
+  "name": "Arrivées cumulées (vidéo)",
+  "group": "g_cam",
+  "order": 5,
+  "width": "6",
+  "height": "4",
+  "label": "Arrivées cumulées (vidéo)",
+  "chartType": "line",
+  "legend": "true",
+  "xformat": "HH:mm:ss",
+  "interpolate": "linear",
+  "nodata": "",
+  "dot": false,
+  "ymin": "",
+  "ymax": "",
+  "removeOlder": "2",
+  "removeOlderPoints": "",
+  "removeOlderUnit": "60",
+  "cutout": 0,
+  "useOneColor": false,
+  "useUTC": false,
+  "colors": [
+   "#2ecc71",
+   "#e67e22",
+   "#3498db",
+   "#9b59b6",
+   "#e74c3c",
+   "#1abc9c",
+   "#f1c40f",
+   "#95a5a6",
+   "#34495e"
+  ],
+  "outputs": 1,
+  "useDifferentColor": false,
+  "className": "",
+  "x": 640,
+  "y": 460,
+  "wires": [
+   []
+  ]
+ },
+ {
+  "id": "fn_cam",
+  "type": "function",
+  "z": "flow_carrefour",
+  "name": "comptages caméra",
+  "func": "const p = msg.payload;\nreturn [{payload:p.a_presents}, {payload:p.b_presents}, {payload:p.pietons},\n {payload: p.a_arret + ' / ' + p.b_arret},\n [{topic:'A', payload:p.a_total}, {topic:'B', payload:p.b_total}]];",
+  "outputs": 5,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 380,
+  "y": 380,
+  "wires": [
+   [
+    "ga_camA"
+   ],
+   [
+    "ga_camB"
+   ],
+   [
+    "txt_ped"
+   ],
+   [
+    "txt_camfile"
+   ],
+   [
+    "ch_cam"
+   ]
+  ]
+ },
+ {
+  "id": "in_cam",
+  "type": "mqtt in",
+  "z": "flow_carrefour",
+  "name": "carrefour/video/comptage",
+  "topic": "carrefour/video/comptage",
+  "qos": "0",
+  "datatype": "auto-detect",
+  "broker": "broker1",
+  "nl": false,
+  "rap": true,
+  "rh": 0,
+  "inputs": 0,
+  "x": 140,
+  "y": 380,
+  "wires": [
+   [
+    "fn_cam"
+   ]
+  ]
+ },
+ {
+  "id": "txt_wait",
+  "type": "ui_text",
+  "z": "flow_carrefour",
+  "group": "g_traf",
+  "order": 2,
+  "width": "8",
+  "height": "1",
+  "name": "Attente moyenne (véhicules terminés)",
+  "label": "Attente moyenne (véhicules terminés)",
+  "format": "{{msg.payload.mean_wait_s}} s",
+  "layout": "row-spread",
+  "className": "",
+  "x": 640,
+  "y": 520,
+  "wires": []
+ },
+ {
+  "id": "txt_pass",
+  "type": "ui_text",
+  "z": "flow_carrefour",
+  "group": "g_traf",
+  "order": 3,
+  "width": "8",
+  "height": "1",
+  "name": "Passés au carrefour / dans le réseau",
+  "label": "Passés au carrefour / dans le réseau",
+  "format": "{{msg.payload.passed_junction}} / {{msg.payload.in_network}}",
+  "layout": "row-spread",
+  "className": "",
+  "x": 640,
+  "y": 560,
+  "wires": []
+ },
+ {
+  "id": "in_stats",
+  "type": "mqtt in",
+  "z": "flow_carrefour",
+  "name": "carrefour/stats",
+  "topic": "carrefour/stats",
+  "qos": "0",
+  "datatype": "auto-detect",
+  "broker": "broker1",
+  "nl": false,
+  "rap": true,
+  "rh": 0,
+  "inputs": 0,
+  "x": 140,
+  "y": 540,
+  "wires": [
+   [
+    "txt_wait",
+    "txt_pass"
+   ]
+  ]
+ },
+ {
+  "id": "tpl_qos",
+  "type": "ui_template",
+  "z": "flow_carrefour",
+  "group": "g_qos",
+  "name": "Tableau QoS",
+  "order": 1,
+  "width": "8",
+  "height": "6",
+  "format": "<table style=\"width:100%;font-size:12px\"><tr><th align=\"left\">sujet</th><th>QoS</th><th>reçus</th><th>perdus</th><th>perte %</th><th>latence moy</th><th>p95</th><th>msg/s</th></tr>\n<tr ng-repeat=\"(k, s) in msg.payload.sujets\"><td>{{k}}</td><td align=\"center\">{{s.qos}}</td><td align=\"center\">{{s.recus}}</td>\n<td align=\"center\">{{s.perdus}}</td><td align=\"center\">{{s.perte_pct}}</td><td align=\"center\">{{s.latence_moy_ms}} ms</td>\n<td align=\"center\">{{s.latence_p95_ms}} ms</td><td align=\"center\">{{s.debit_msg_s}}</td></tr></table>\n<p style=\"font-size:12px\">Acquittement broker (QoS 1) : {{msg.payload.puback_moy_ms}} ms — aller-retour ESP32 : {{msg.payload.rtt_esp32_moy_ms}} ms (p95 {{msg.payload.rtt_esp32_p95_ms}} ms)</p>",
+  "storeOutMessages": true,
+  "fwdInMessages": false,
+  "resendOnRefresh": true,
+  "templateScope": "local",
+  "className": "",
+  "x": 640,
+  "y": 640,
+  "wires": [
+   []
+  ]
+ },
+ {
+  "id": "ch_lat",
+  "type": "ui_chart",
+  "z": "flow_carrefour",
+  "name": "Latence MQTT (ms)",
+  "group": "g_qos",
+  "order": 2,
+  "width": "8",
+  "height": "4",
+  "label": "Latence MQTT (ms)",
+  "chartType": "line",
+  "legend": "true",
+  "xformat": "HH:mm:ss",
+  "interpolate": "linear",
+  "nodata": "",
+  "dot": false,
+  "ymin": "",
+  "ymax": "",
+  "removeOlder": "2",
+  "removeOlderPoints": "",
+  "removeOlderUnit": "60",
+  "cutout": 0,
+  "useOneColor": false,
+  "useUTC": false,
+  "colors": [
+   "#2ecc71",
+   "#e67e22",
+   "#3498db",
+   "#9b59b6",
+   "#e74c3c",
+   "#1abc9c",
+   "#f1c40f",
+   "#95a5a6",
+   "#34495e"
+  ],
+  "outputs": 1,
+  "useDifferentColor": false,
+  "className": "",
+  "x": 640,
+  "y": 680,
+  "wires": [
+   []
+  ]
+ },
+ {
+  "id": "fn_lat",
+  "type": "function",
+  "z": "flow_carrefour",
+  "name": "latences",
+  "func": "const s = msg.payload.sujets || {}; const out = [];\nconst pick = {'carrefour/feux/etat':'feux/etat', 'carrefour/feux/commande':'feux/commande', 'carrefour/video/comptage':'video'};\nfor (const k in pick) { if (s[k] && s[k].latence_moy_ms !== null) out.push({topic: pick[k], payload: s[k].latence_moy_ms}); }\nif (msg.payload.rtt_esp32_moy_ms !== null) out.push({topic:'RTT ESP32', payload: msg.payload.rtt_esp32_moy_ms});\nreturn [out];",
+  "outputs": 1,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 380,
+  "y": 680,
+  "wires": [
+   [
+    "ch_lat"
+   ]
+  ]
+ },
+ {
+  "id": "in_qos",
+  "type": "mqtt in",
+  "z": "flow_carrefour",
+  "name": "carrefour/qos",
+  "topic": "carrefour/qos",
+  "qos": "0",
+  "datatype": "auto-detect",
+  "broker": "broker1",
+  "nl": false,
+  "rap": true,
+  "rh": 0,
+  "inputs": 0,
+  "x": 140,
+  "y": 660,
+  "wires": [
+   [
+    "tpl_qos",
+    "fn_lat"
+   ]
+  ]
+ },
+ {
+  "id": "fn_online",
+  "type": "function",
+  "z": "flow_carrefour",
+  "name": "en ligne ?",
+  "func": "msg.payload = String(msg.payload) === '1' ? '🟢 connecté' : '🔴 hors ligne';\nreturn msg;",
+  "outputs": 1,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 380,
+  "y": 760,
+  "wires": [
+   [
+    "txt_online"
+   ]
+  ]
+ },
+ {
+  "id": "txt_online",
+  "type": "ui_text",
+  "z": "flow_carrefour",
+  "group": "g_esp",
+  "order": 1,
+  "width": "6",
+  "height": "1",
+  "name": "ESP32",
+  "label": "ESP32",
+  "format": "{{msg.payload}}",
+  "layout": "row-spread",
+  "className": "",
+  "x": 640,
+  "y": 760,
+  "wires": []
+ },
+ {
+  "id": "in_online",
+  "type": "mqtt in",
+  "z": "flow_carrefour",
+  "name": "carrefour/esp32/en_ligne",
+  "topic": "carrefour/esp32/en_ligne",
+  "qos": "1",
+  "datatype": "auto-detect",
+  "broker": "broker1",
+  "nl": false,
+  "rap": true,
+  "rh": 0,
+  "inputs": 0,
+  "x": 140,
+  "y": 760,
+  "wires": [
+   [
+    "fn_online"
+   ]
+  ]
+ },
+ {
+  "id": "txt_espetat",
+  "type": "ui_text",
+  "z": "flow_carrefour",
+  "group": "g_esp",
+  "order": 2,
+  "width": "6",
+  "height": "1",
+  "name": "Mode / LED route1-route2",
+  "label": "Mode / LED route1-route2",
+  "format": "{{msg.payload.mode}} : {{msg.payload.road1}} / {{msg.payload.road2}}",
+  "layout": "row-spread",
+  "className": "",
+  "x": 640,
+  "y": 800,
+  "wires": []
+ },
+ {
+  "id": "txt_rssi",
+  "type": "ui_text",
+  "z": "flow_carrefour",
+  "group": "g_esp",
+  "order": 3,
+  "width": "6",
+  "height": "1",
+  "name": "Signal Wi-Fi (RSSI)",
+  "label": "Signal Wi-Fi (RSSI)",
+  "format": "{{msg.payload.rssi}} dBm",
+  "layout": "row-spread",
+  "className": "",
+  "x": 640,
+  "y": 840,
+  "wires": []
+ },
+ {
+  "id": "in_espetat",
+  "type": "mqtt in",
+  "z": "flow_carrefour",
+  "name": "carrefour/esp32/etat",
+  "topic": "carrefour/esp32/etat",
+  "qos": "0",
+  "datatype": "auto-detect",
+  "broker": "broker1",
+  "nl": false,
+  "rap": true,
+  "rh": 0,
+  "inputs": 0,
+  "x": 140,
+  "y": 820,
+  "wires": [
+   [
+    "txt_espetat",
+    "txt_rssi"
+   ]
+  ]
+ },
+ {
+  "id": "out_cmd",
+  "type": "mqtt out",
+  "z": "flow_carrefour",
+  "name": "carrefour/cmd",
+  "topic": "carrefour/cmd",
+  "qos": "1",
+  "retain": "false",
+  "respTopic": "",
+  "contentType": "",
+  "userProps": "",
+  "correl": "",
+  "expiry": "",
+  "broker": "broker1",
+  "x": 660,
+  "y": 920,
+  "wires": []
+ },
+ {
+  "id": "out_mode",
+  "type": "mqtt out",
+  "z": "flow_carrefour",
+  "name": "carrefour/esp32/mode",
+  "topic": "carrefour/esp32/mode",
+  "qos": "1",
+  "retain": "false",
+  "respTopic": "",
+  "contentType": "",
+  "userProps": "",
+  "correl": "",
+  "expiry": "",
+  "broker": "broker1",
+  "x": 680,
+  "y": 1080,
+  "wires": []
+ },
+ {
+  "id": "bt_urg",
+  "type": "ui_button",
+  "z": "flow_carrefour",
+  "name": "🚨 Urgence",
+  "group": "g_cmd",
+  "order": 1,
+  "width": "3",
+  "height": "1",
+  "passthru": false,
+  "label": "🚨 Urgence",
+  "tooltip": "",
+  "color": "",
+  "bgcolor": "#c0392b",
+  "className": "",
+  "icon": "",
+  "payload": "{\"action\": \"urgence\"}",
+  "payloadType": "json",
+  "topic": "",
+  "topicType": "str",
+  "x": 380,
+  "y": 900,
+  "wires": [
+   [
+    "out_cmd"
+   ]
+  ]
+ },
+ {
+  "id": "bt_rep",
+  "type": "ui_button",
+  "z": "flow_carrefour",
+  "name": "✅ Reprendre",
+  "group": "g_cmd",
+  "order": 2,
+  "width": "3",
+  "height": "1",
+  "passthru": false,
+  "label": "✅ Reprendre",
+  "tooltip": "",
+  "color": "",
+  "bgcolor": "#27ae60",
+  "className": "",
+  "icon": "",
+  "payload": "{\"action\": \"reprendre\"}",
+  "payloadType": "json",
+  "topic": "",
+  "topicType": "str",
+  "x": 380,
+  "y": 940,
+  "wires": [
+   [
+    "out_cmd"
+   ]
+  ]
+ },
+ {
+  "id": "bt_pause",
+  "type": "ui_button",
+  "z": "flow_carrefour",
+  "name": "⏸ Pause",
+  "group": "g_cmd",
+  "order": 3,
+  "width": "3",
+  "height": "1",
+  "passthru": false,
+  "label": "⏸ Pause",
+  "tooltip": "",
+  "color": "",
+  "bgcolor": "",
+  "className": "",
+  "icon": "",
+  "payload": "{\"action\": \"pause\"}",
+  "payloadType": "json",
+  "topic": "",
+  "topicType": "str",
+  "x": 380,
+  "y": 980,
+  "wires": [
+   [
+    "out_cmd"
+   ]
+  ]
+ },
+ {
+  "id": "bt_cont",
+  "type": "ui_button",
+  "z": "flow_carrefour",
+  "name": "▶ Continuer",
+  "group": "g_cmd",
+  "order": 4,
+  "width": "3",
+  "height": "1",
+  "passthru": false,
+  "label": "▶ Continuer",
+  "tooltip": "",
+  "color": "",
+  "bgcolor": "",
+  "className": "",
+  "icon": "",
+  "payload": "{\"action\": \"continuer\"}",
+  "payloadType": "json",
+  "topic": "",
+  "topicType": "str",
+  "x": 380,
+  "y": 1020,
+  "wires": [
+   [
+    "out_cmd"
+   ]
+  ]
+ },
+ {
+  "id": "bt_auto",
+  "type": "ui_button",
+  "z": "flow_carrefour",
+  "name": "ESP32 : auto",
+  "group": "g_cmd",
+  "order": 5,
+  "width": "3",
+  "height": "1",
+  "passthru": false,
+  "label": "ESP32 : auto",
+  "tooltip": "",
+  "color": "",
+  "bgcolor": "",
+  "className": "",
+  "icon": "",
+  "payload": "{\"mode\": \"auto\"}",
+  "payloadType": "json",
+  "topic": "",
+  "topicType": "str",
+  "x": 380,
+  "y": 1060,
+  "wires": [
+   [
+    "out_mode"
+   ]
+  ]
+ },
+ {
+  "id": "bt_nuit",
+  "type": "ui_button",
+  "z": "flow_carrefour",
+  "name": "ESP32 : nuit",
+  "group": "g_cmd",
+  "order": 6,
+  "width": "3",
+  "height": "1",
+  "passthru": false,
+  "label": "ESP32 : nuit",
+  "tooltip": "",
+  "color": "",
+  "bgcolor": "",
+  "className": "",
+  "icon": "",
+  "payload": "{\"mode\": \"nuit\"}",
+  "payloadType": "json",
+  "topic": "",
+  "topicType": "str",
+  "x": 380,
+  "y": 1100,
+  "wires": [
+   [
+    "out_mode"
+   ]
+  ]
+ }
+]

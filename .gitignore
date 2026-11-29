@@ -1,0 +1,18 @@
+.venv/
+__pycache__/
+.pytest_cache/
+sumo_networks/runs/
+sumo_networks/last_network.json
+sumo_networks/osm_*/
+web_3d_legacy/node_modules/
+videos/*_analyse/
+yolov8n.pt
+*.pt
+# valeurs privées du firmware (Wi-Fi)
+firmware/**/secrets.h
+# vidéos (licences des sites de vidéos gratuites, taille) : on publie seulement les zones *.zones.json
+videos/*.mp4
+videos/*.avi
+videos/*.mov
+_sauvegarde_avant_iot/
+_pour_github/

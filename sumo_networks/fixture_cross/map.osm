@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<osm version="0.6" generator="fixture">
+  <node id="1001" lat="33.5731000" lon="-7.5898000" version="1">
+    <tag k="highway" v="traffic_signals"/>
+  </node>
+  <node id="1002" lat="33.5704051" lon="-7.5898000" version="1"/>
+  <node id="1003" lat="33.5731000" lon="-7.5865655" version="1"/>
+  <node id="1004" lat="33.5731000" lon="-7.5930345" version="1"/>
+  <node id="1005" lat="33.5744475" lon="-7.5898000" version="1"/>
+  <node id="1006" lat="33.5757949" lon="-7.5898000" version="1"/>
+  <node id="1007" lat="33.5744475" lon="-7.5885062" version="1"/>
+  <node id="1008" lat="33.5744475" lon="-7.5910938" version="1"/>
+  <way id="5000" version="1">
+    <nd ref="1002"/>
+    <nd ref="1001"/>
+    <nd ref="1005"/>
+    <nd ref="1006"/>
+    <tag k="highway" v="secondary"/>
+    <tag k="lanes" v="2"/>
+    <tag k="maxspeed" v="50"/>
+    <tag k="oneway" v="no"/>
+    <tag k="name" v="Axe Nord-Sud"/>
+  </way>
+  <way id="5001" version="1">
+    <nd ref="1004"/>
+    <nd ref="1001"/>
+    <nd ref="1003"/>
+    <tag k="highway" v="secondary"/>
+    <tag k="lanes" v="2"/>
+    <tag k="maxspeed" v="50"/>
+    <tag k="oneway" v="no"/>
+    <tag k="name" v="Axe Est-Ouest"/>
+  </way>
+  <way id="5002" version="1">
+    <nd ref="1008"/>
+    <nd ref="1005"/>
+    <nd ref="1007"/>
+    <tag k="highway" v="residential"/>
+    <tag k="maxspeed" v="30"/>
+    <tag k="name" v="Rue secondaire"/>
+  </way>
+</osm>

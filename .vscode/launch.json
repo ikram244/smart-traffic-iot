@@ -1,0 +1,21 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Streamlit : app.py",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "streamlit",
+      "args": ["run", "app.py"],
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      "name": "SUMO-GUI : dernier carrefour",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/run_sumo_gui.py",
+      "args": ["--flow-a", "1000", "--flow-b", "1000"],
+      "cwd": "${workspaceFolder}"
+    }
+  ]
+}
