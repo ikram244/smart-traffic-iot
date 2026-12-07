@@ -2,51 +2,124 @@
  {
   "id": "flow_carrefour",
   "type": "tab",
-  "label": "Carrefour intelligent",
+  "label": "🚦 Carrefour intelligent",
   "disabled": false,
-  "info": "Feu intelligent IoT : MQTT (Mosquitto) -> tableau de bord. Importer, puis Deploy."
+  "info": "Chaîne IoT du feu intelligent : capteur → décision → actionneur, via MQTT (Mosquitto)."
  },
  {
-  "id": "broker1",
+  "id": "flow_doc",
+  "type": "tab",
+  "label": "📘 Documentation du projet",
+  "disabled": false,
+  "info": "Explications : architecture, MQTT, QoS, testament, étapes."
+ },
+ {
+  "id": "v3_broker1",
   "type": "mqtt-broker",
   "name": "Mosquitto local",
   "broker": "127.0.0.1",
   "port": "1883",
-  "clientid": "",
+  "clientid": "nodered-carrefour",
   "autoConnect": true,
   "usetls": false,
   "protocolVersion": "4",
   "keepalive": "30",
   "cleansession": true,
-  "birthTopic": "",
-  "birthQos": "0",
-  "birthPayload": "",
-  "closeTopic": "",
-  "closeQos": "0",
-  "closePayload": "",
-  "willTopic": "",
-  "willQos": "0",
-  "willPayload": ""
+  "birthTopic": "carrefour/nodered/en_ligne",
+  "birthQos": "1",
+  "birthPayload": "1",
+  "birthRetain": "true",
+  "closeTopic": "carrefour/nodered/en_ligne",
+  "closeQos": "1",
+  "closePayload": "0",
+  "closeRetain": "true",
+  "willTopic": "carrefour/nodered/en_ligne",
+  "willQos": "1",
+  "willPayload": "0",
+  "willRetain": "true"
  },
  {
-  "id": "uitab1",
-  "type": "ui_tab",
-  "name": "Carrefour intelligent",
-  "icon": "dashboard",
-  "order": 1,
-  "disabled": false,
-  "hidden": false
- },
- {
-  "id": "uibase1",
+  "id": "v3_uibase1",
   "type": "ui_base",
   "theme": {
-   "name": "theme-dark"
+   "name": "theme-dark",
+   "lightTheme": {
+    "default": "#0094CE",
+    "baseColor": "#0094CE",
+    "baseFont": "-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif",
+    "edited": false
+   },
+   "darkTheme": {
+    "default": "#097479",
+    "baseColor": "#2f80ed",
+    "baseFont": "-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif",
+    "edited": true,
+    "reset": false
+   },
+   "customTheme": {
+    "name": "Untitled Theme 1",
+    "default": "#4B7930",
+    "baseColor": "#4B7930",
+    "baseFont": "-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif"
+   },
+   "themeState": {
+    "base-color": {
+     "default": "#097479",
+     "value": "#2f80ed",
+     "edited": true
+    },
+    "page-titlebar-backgroundColor": {
+     "value": "#13233a",
+     "edited": true
+    },
+    "page-backgroundColor": {
+     "value": "#0e1116",
+     "edited": true
+    },
+    "page-sidebar-backgroundColor": {
+     "value": "#10151c",
+     "edited": true
+    },
+    "group-textColor": {
+     "value": "#4fa3ff",
+     "edited": true
+    },
+    "group-borderColor": {
+     "value": "#232e3d",
+     "edited": true
+    },
+    "group-backgroundColor": {
+     "value": "#151b24",
+     "edited": true
+    },
+    "widget-textColor": {
+     "value": "#e8edf2",
+     "edited": true
+    },
+    "widget-backgroundColor": {
+     "value": "#2f80ed",
+     "edited": true
+    },
+    "widget-borderColor": {
+     "value": "#151b24",
+     "edited": true
+    },
+    "base-font": {
+     "value": "-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif"
+    }
+   },
+   "angularTheme": {
+    "primary": "indigo",
+    "accents": "blue",
+    "warn": "red",
+    "background": "grey",
+    "palette": "dark"
+   }
   },
   "site": {
    "name": "Feu intelligent IoT",
    "hideToolbar": "false",
-   "allowSwipe": "false",
+   "allowSwipe": "true",
    "lockMenu": "false",
    "allowTempTheme": "true",
    "dateFormat": "DD/MM/YYYY",
@@ -63,393 +136,155 @@
   }
  },
  {
-  "id": "g_feux",
+  "id": "v3_tab_sup",
+  "type": "ui_tab",
+  "name": "Supervision",
+  "icon": "fa-traffic-light",
+  "order": 1,
+  "disabled": false,
+  "hidden": false
+ },
+ {
+  "id": "v3_tab_arch",
+  "type": "ui_tab",
+  "name": "Architecture & MQTT",
+  "icon": "fa-sitemap",
+  "order": 2,
+  "disabled": false,
+  "hidden": false
+ },
+ {
+  "id": "v3_g_feux",
   "type": "ui_group",
-  "name": "Feux (décision du contrôleur)",
-  "tab": "uitab1",
+  "name": "🚦 Feux — décision",
+  "tab": "v3_tab_sup",
   "order": 1,
   "disp": true,
   "width": "6",
-  "collapse": false
+  "collapse": false,
+  "className": ""
  },
  {
-  "id": "g_cam",
+  "id": "v3_g_cam",
   "type": "ui_group",
-  "name": "Caméra (analyse vidéo)",
-  "tab": "uitab1",
+  "name": "🎥 Caméra (YOLO)",
+  "tab": "v3_tab_sup",
   "order": 2,
   "disp": true,
   "width": "6",
-  "collapse": false
+  "collapse": false,
+  "className": ""
  },
  {
-  "id": "g_traf",
+  "id": "v3_g_traf",
   "type": "ui_group",
-  "name": "Jumeau numérique SUMO",
-  "tab": "uitab1",
+  "name": "🚗 Jumeau numérique SUMO",
+  "tab": "v3_tab_sup",
   "order": 3,
   "disp": true,
   "width": "8",
-  "collapse": false
+  "collapse": false,
+  "className": ""
  },
  {
-  "id": "g_qos",
+  "id": "v3_g_esp",
   "type": "ui_group",
-  "name": "Qualité de service MQTT",
-  "tab": "uitab1",
+  "name": "💡 ESP32",
+  "tab": "v3_tab_sup",
   "order": 4,
   "disp": true,
-  "width": "8",
-  "collapse": false
+  "width": "6",
+  "collapse": false,
+  "className": ""
  },
  {
-  "id": "g_esp",
+  "id": "v3_g_cmd",
   "type": "ui_group",
-  "name": "ESP32",
-  "tab": "uitab1",
+  "name": "🎛️ Commandes (QoS 1)",
+  "tab": "v3_tab_sup",
   "order": 5,
   "disp": true,
   "width": "6",
-  "collapse": false
+  "collapse": false,
+  "className": ""
  },
  {
-  "id": "g_cmd",
+  "id": "v3_g_arch",
   "type": "ui_group",
-  "name": "Commandes",
-  "tab": "uitab1",
-  "order": 6,
+  "name": "🔁 Chaîne IoT en direct",
+  "tab": "v3_tab_arch",
+  "order": 1,
   "disp": true,
-  "width": "6",
-  "collapse": false
+  "width": "16",
+  "collapse": false,
+  "className": ""
  },
  {
-  "id": "tpl_feux",
-  "type": "ui_template",
-  "z": "flow_carrefour",
-  "group": "g_feux",
-  "name": "Feux A/B",
-  "order": 1,
-  "width": "6",
-  "height": "5",
-  "format": "<style>.feu{display:inline-block;background:#111;padding:8px 10px;border-radius:10px;margin:0 14px}\n.lampe{width:30px;height:30px;border-radius:50%;margin:5px auto;background:#333}\n.r{background:#e74c3c;box-shadow:0 0 12px #e74c3c}.y{background:#f1c40f;box-shadow:0 0 12px #f1c40f}.g{background:#2ecc71;box-shadow:0 0 12px #2ecc71}</style>\n<div style=\"text-align:center\">\n <div style=\"display:inline-block;text-align:center\"><b>Axe A</b><div class=\"feu\">\n  <div class=\"lampe\" ng-class=\"{r: msg.payload.sig_a=='red'}\"></div>\n  <div class=\"lampe\" ng-class=\"{y: msg.payload.sig_a=='yellow'}\"></div>\n  <div class=\"lampe\" ng-class=\"{g: msg.payload.sig_a=='green'}\"></div></div></div>\n <div style=\"display:inline-block;text-align:center\"><b>Axe B</b><div class=\"feu\">\n  <div class=\"lampe\" ng-class=\"{r: msg.payload.sig_b=='red'}\"></div>\n  <div class=\"lampe\" ng-class=\"{y: msg.payload.sig_b=='yellow'}\"></div>\n  <div class=\"lampe\" ng-class=\"{g: msg.payload.sig_b=='green'}\"></div></div></div>\n <p style=\"font-size:13px;opacity:.85\">{{msg.payload.reason}}</p>\n</div>",
-  "storeOutMessages": true,
-  "fwdInMessages": false,
-  "resendOnRefresh": true,
-  "templateScope": "local",
-  "className": "",
-  "x": 620,
-  "y": 60,
-  "wires": [
-   []
-  ]
- },
- {
-  "id": "txt_phase",
-  "type": "ui_text",
-  "z": "flow_carrefour",
-  "group": "g_feux",
+  "id": "v3_g_top",
+  "type": "ui_group",
+  "name": "📨 Sujets MQTT",
+  "tab": "v3_tab_arch",
   "order": 2,
-  "width": "6",
-  "height": "1",
-  "name": "Phase",
-  "label": "Phase",
-  "format": "{{msg.payload.phase}}",
-  "layout": "row-spread",
-  "className": "",
-  "x": 620,
-  "y": 100,
-  "wires": []
+  "disp": true,
+  "width": "10",
+  "collapse": false,
+  "className": ""
  },
  {
-  "id": "txt_src",
-  "type": "ui_text",
-  "z": "flow_carrefour",
-  "group": "g_feux",
+  "id": "v3_g_qos",
+  "type": "ui_group",
+  "name": "📶 Qualité de service",
+  "tab": "v3_tab_arch",
   "order": 3,
-  "width": "6",
-  "height": "1",
-  "name": "Source / contrôleur",
-  "label": "Source / contrôleur",
-  "format": "{{msg.payload.source}} / {{msg.payload.controleur}}",
-  "layout": "row-spread",
-  "className": "",
-  "x": 620,
-  "y": 140,
-  "wires": []
- },
- {
-  "id": "ch_files",
-  "type": "ui_chart",
-  "z": "flow_carrefour",
-  "name": "Files d'attente SUMO (véhicules à l'arrêt)",
-  "group": "g_traf",
-  "order": 1,
+  "disp": true,
   "width": "8",
-  "height": "4",
-  "label": "Files d'attente SUMO (véhicules à l'arrêt)",
-  "chartType": "line",
-  "legend": "true",
-  "xformat": "HH:mm:ss",
-  "interpolate": "linear",
-  "nodata": "",
-  "dot": false,
-  "ymin": "",
-  "ymax": "",
-  "removeOlder": "2",
-  "removeOlderPoints": "",
-  "removeOlderUnit": "60",
-  "cutout": 0,
-  "useOneColor": false,
-  "useUTC": false,
-  "colors": [
-   "#2ecc71",
-   "#e67e22",
-   "#3498db",
-   "#9b59b6",
-   "#e74c3c",
-   "#1abc9c",
-   "#f1c40f",
-   "#95a5a6",
-   "#34495e"
-  ],
-  "outputs": 1,
-  "useDifferentColor": false,
-  "className": "",
-  "x": 640,
-  "y": 180,
-  "wires": [
-   []
-  ]
+  "collapse": false,
+  "className": ""
  },
  {
-  "id": "fn_files",
-  "type": "function",
+  "id": "c1",
+  "type": "comment",
+  "name": "① CAPTEUR : la vidéo (caméra) analysée par YOLO",
+  "info": "Le script Python analyse la vidéo et publie chaque seconde sur **carrefour/video/comptage** (QoS 0 : une mesure perdue est remplacée par la suivante).\n\nContenu : véhicules présents / à l'arrêt par axe, piétons, cumuls.",
+  "wires": [],
   "z": "flow_carrefour",
-  "name": "files A / B",
-  "func": "const p = msg.payload;\nreturn [[{topic:'File A', payload:p.queue_a}, {topic:'File B', payload:p.queue_b}]];",
-  "outputs": 1,
-  "noerr": 0,
-  "initialize": "",
-  "finalize": "",
-  "libs": [],
-  "x": 380,
-  "y": 180,
-  "wires": [
-   [
-    "ch_files"
-   ]
-  ]
+  "x": 230,
+  "y": 80,
+  "g": "G1"
  },
  {
-  "id": "fn_alerte",
-  "type": "function",
-  "z": "flow_carrefour",
-  "name": "alerte bouchon",
-  "func": "const p = msg.payload; const lim = 15;\nlet a = null;\nif (p.queue_a >= lim) a = 'Axe A : ' + p.queue_a + ' véhicules en file';\nelse if (p.queue_b >= lim) a = 'Axe B : ' + p.queue_b + ' véhicules en file';\nif (!a) return null;\nconst now = Date.now();\nif (now - (context.get('t') || 0) < 30000) return null;\ncontext.set('t', now);\nreturn {topic: 'Alerte bouchon', payload: a};",
-  "outputs": 1,
-  "noerr": 0,
-  "initialize": "",
-  "finalize": "",
-  "libs": [],
-  "x": 380,
-  "y": 220,
-  "wires": [
-   [
-    "toast"
-   ]
-  ]
- },
- {
-  "id": "toast",
-  "type": "ui_toast",
-  "z": "flow_carrefour",
-  "position": "top right",
-  "displayTime": "5",
-  "highlight": "#e74c3c",
-  "sendall": true,
-  "outputs": 0,
-  "ok": "OK",
-  "cancel": "",
-  "raw": false,
-  "className": "",
-  "topic": "",
-  "name": "Alerte",
-  "x": 620,
-  "y": 220,
-  "wires": []
- },
- {
-  "id": "in_etat",
+  "id": "in_cam",
   "type": "mqtt in",
-  "z": "flow_carrefour",
-  "name": "carrefour/feux/etat",
-  "topic": "carrefour/feux/etat",
+  "name": "carrefour/video/comptage  (QoS 0)",
+  "topic": "carrefour/video/comptage",
   "qos": "0",
   "datatype": "auto-detect",
-  "broker": "broker1",
+  "broker": "v3_broker1",
   "nl": false,
   "rap": true,
   "rh": 0,
   "inputs": 0,
-  "x": 140,
-  "y": 120,
   "wires": [
    [
-    "tpl_feux",
-    "txt_phase",
-    "txt_src",
-    "fn_files",
-    "fn_alerte"
+    "fn_cam"
    ]
-  ]
- },
- {
-  "id": "ga_camA",
-  "type": "ui_gauge",
-  "z": "flow_carrefour",
-  "name": "Caméra axe A",
-  "group": "g_cam",
-  "order": 1,
-  "width": "3",
-  "height": "3",
-  "gtype": "gage",
-  "title": "Caméra axe A",
-  "label": "véhicules",
-  "format": "{{value}}",
-  "min": 0,
-  "max": 20,
-  "colors": [
-   "#2ecc71",
-   "#f1c40f",
-   "#e74c3c"
   ],
-  "seg1": "",
-  "seg2": "",
-  "diff": false,
-  "className": "",
-  "x": 640,
-  "y": 300,
-  "wires": []
- },
- {
-  "id": "ga_camB",
-  "type": "ui_gauge",
   "z": "flow_carrefour",
-  "name": "Caméra axe B",
-  "group": "g_cam",
-  "order": 2,
-  "width": "3",
-  "height": "3",
-  "gtype": "gage",
-  "title": "Caméra axe B",
-  "label": "véhicules",
-  "format": "{{value}}",
-  "min": 0,
-  "max": 20,
-  "colors": [
-   "#2ecc71",
-   "#f1c40f",
-   "#e74c3c"
-  ],
-  "seg1": "",
-  "seg2": "",
-  "diff": false,
-  "className": "",
-  "x": 640,
-  "y": 340,
-  "wires": []
- },
- {
-  "id": "txt_ped",
-  "type": "ui_text",
-  "z": "flow_carrefour",
-  "group": "g_cam",
-  "order": 3,
-  "width": "6",
-  "height": "1",
-  "name": "Piétons en attente",
-  "label": "Piétons en attente",
-  "format": "{{msg.payload}}",
-  "layout": "row-spread",
-  "className": "",
-  "x": 640,
-  "y": 380,
-  "wires": []
- },
- {
-  "id": "txt_camfile",
-  "type": "ui_text",
-  "z": "flow_carrefour",
-  "group": "g_cam",
-  "order": 4,
-  "width": "6",
-  "height": "1",
-  "name": "À l'arrêt A / B",
-  "label": "À l'arrêt A / B",
-  "format": "{{msg.payload}}",
-  "layout": "row-spread",
-  "className": "",
-  "x": 640,
-  "y": 420,
-  "wires": []
- },
- {
-  "id": "ch_cam",
-  "type": "ui_chart",
-  "z": "flow_carrefour",
-  "name": "Arrivées cumulées (vidéo)",
-  "group": "g_cam",
-  "order": 5,
-  "width": "6",
-  "height": "4",
-  "label": "Arrivées cumulées (vidéo)",
-  "chartType": "line",
-  "legend": "true",
-  "xformat": "HH:mm:ss",
-  "interpolate": "linear",
-  "nodata": "",
-  "dot": false,
-  "ymin": "",
-  "ymax": "",
-  "removeOlder": "2",
-  "removeOlderPoints": "",
-  "removeOlderUnit": "60",
-  "cutout": 0,
-  "useOneColor": false,
-  "useUTC": false,
-  "colors": [
-   "#2ecc71",
-   "#e67e22",
-   "#3498db",
-   "#9b59b6",
-   "#e74c3c",
-   "#1abc9c",
-   "#f1c40f",
-   "#95a5a6",
-   "#34495e"
-  ],
-  "outputs": 1,
-  "useDifferentColor": false,
-  "className": "",
-  "x": 640,
-  "y": 460,
-  "wires": [
-   []
-  ]
+  "x": 230,
+  "y": 140,
+  "g": "G1"
  },
  {
   "id": "fn_cam",
   "type": "function",
-  "z": "flow_carrefour",
-  "name": "comptages caméra",
-  "func": "const p = msg.payload;\nreturn [{payload:p.a_presents}, {payload:p.b_presents}, {payload:p.pietons},\n {payload: p.a_arret + ' / ' + p.b_arret},\n [{topic:'A', payload:p.a_total}, {topic:'B', payload:p.b_total}]];",
-  "outputs": 5,
+  "name": "valider + répartir",
+  "func": "const p = msg.payload;\nif (typeof p !== 'object' || p.a_presents === undefined) { node.warn('message caméra invalide'); return null; }\nnode.status({fill:'green', shape:'dot', text:`A ${p.a_presents} · B ${p.b_presents} · 🚶 ${p.pietons}`});\nreturn [{payload:p.a_presents}, {payload:p.b_presents}, {payload:p.pietons},\n [{topic:'arrêt A', payload:p.a_arret}, {topic:'arrêt B', payload:p.b_arret}, {topic:'piétons', payload:p.pietons}]];",
+  "outputs": 4,
   "noerr": 0,
   "initialize": "",
   "finalize": "",
   "libs": [],
-  "x": 380,
-  "y": 380,
+  "info": "Vérifie le message JSON puis l'envoie vers les jauges et le graphique.",
   "wires": [
    [
     "ga_camA"
@@ -461,121 +296,99 @@
     "txt_ped"
    ],
    [
-    "txt_camfile"
-   ],
-   [
     "ch_cam"
    ]
-  ]
+  ],
+  "z": "flow_carrefour",
+  "x": 560,
+  "y": 140,
+  "g": "G1"
  },
  {
-  "id": "in_cam",
-  "type": "mqtt in",
-  "z": "flow_carrefour",
-  "name": "carrefour/video/comptage",
-  "topic": "carrefour/video/comptage",
-  "qos": "0",
-  "datatype": "auto-detect",
-  "broker": "broker1",
-  "nl": false,
-  "rap": true,
-  "rh": 0,
-  "inputs": 0,
-  "x": 140,
-  "y": 380,
-  "wires": [
-   [
-    "fn_cam"
-   ]
-  ]
- },
- {
-  "id": "txt_wait",
-  "type": "ui_text",
-  "z": "flow_carrefour",
-  "group": "g_traf",
-  "order": 2,
-  "width": "8",
-  "height": "1",
-  "name": "Attente moyenne (véhicules terminés)",
-  "label": "Attente moyenne (véhicules terminés)",
-  "format": "{{msg.payload.mean_wait_s}} s",
-  "layout": "row-spread",
-  "className": "",
-  "x": 640,
-  "y": 520,
-  "wires": []
- },
- {
-  "id": "txt_pass",
-  "type": "ui_text",
-  "z": "flow_carrefour",
-  "group": "g_traf",
-  "order": 3,
-  "width": "8",
-  "height": "1",
-  "name": "Passés au carrefour / dans le réseau",
-  "label": "Passés au carrefour / dans le réseau",
-  "format": "{{msg.payload.passed_junction}} / {{msg.payload.in_network}}",
-  "layout": "row-spread",
-  "className": "",
-  "x": 640,
-  "y": 560,
-  "wires": []
- },
- {
-  "id": "in_stats",
-  "type": "mqtt in",
-  "z": "flow_carrefour",
-  "name": "carrefour/stats",
-  "topic": "carrefour/stats",
-  "qos": "0",
-  "datatype": "auto-detect",
-  "broker": "broker1",
-  "nl": false,
-  "rap": true,
-  "rh": 0,
-  "inputs": 0,
-  "x": 140,
-  "y": 540,
-  "wires": [
-   [
-    "txt_wait",
-    "txt_pass"
-   ]
-  ]
- },
- {
-  "id": "tpl_qos",
-  "type": "ui_template",
-  "z": "flow_carrefour",
-  "group": "g_qos",
-  "name": "Tableau QoS",
+  "id": "ga_camA",
+  "type": "ui_gauge",
+  "name": "Axe A",
+  "group": "v3_g_cam",
   "order": 1,
-  "width": "8",
-  "height": "6",
-  "format": "<table style=\"width:100%;font-size:12px\"><tr><th align=\"left\">sujet</th><th>QoS</th><th>reçus</th><th>perdus</th><th>perte %</th><th>latence moy</th><th>p95</th><th>msg/s</th></tr>\n<tr ng-repeat=\"(k, s) in msg.payload.sujets\"><td>{{k}}</td><td align=\"center\">{{s.qos}}</td><td align=\"center\">{{s.recus}}</td>\n<td align=\"center\">{{s.perdus}}</td><td align=\"center\">{{s.perte_pct}}</td><td align=\"center\">{{s.latence_moy_ms}} ms</td>\n<td align=\"center\">{{s.latence_p95_ms}} ms</td><td align=\"center\">{{s.debit_msg_s}}</td></tr></table>\n<p style=\"font-size:12px\">Acquittement broker (QoS 1) : {{msg.payload.puback_moy_ms}} ms — aller-retour ESP32 : {{msg.payload.rtt_esp32_moy_ms}} ms (p95 {{msg.payload.rtt_esp32_p95_ms}} ms)</p>",
-  "storeOutMessages": true,
-  "fwdInMessages": false,
-  "resendOnRefresh": true,
-  "templateScope": "local",
+  "width": "3",
+  "height": "3",
+  "gtype": "donut",
+  "title": "Axe A",
+  "label": "véhicules",
+  "format": "{{value}}",
+  "min": 0,
+  "max": 20,
+  "colors": [
+   "#2ecc71",
+   "#f1c40f",
+   "#e74c3c"
+  ],
+  "seg1": "",
+  "seg2": "",
+  "diff": false,
   "className": "",
-  "x": 640,
-  "y": 640,
-  "wires": [
-   []
-  ]
+  "wires": [],
+  "z": "flow_carrefour",
+  "x": 890,
+  "y": 80,
+  "g": "G1"
  },
  {
-  "id": "ch_lat",
-  "type": "ui_chart",
-  "z": "flow_carrefour",
-  "name": "Latence MQTT (ms)",
-  "group": "g_qos",
+  "id": "ga_camB",
+  "type": "ui_gauge",
+  "name": "Axe B",
+  "group": "v3_g_cam",
   "order": 2,
-  "width": "8",
+  "width": "3",
+  "height": "3",
+  "gtype": "donut",
+  "title": "Axe B",
+  "label": "véhicules",
+  "format": "{{value}}",
+  "min": 0,
+  "max": 20,
+  "colors": [
+   "#2ecc71",
+   "#f1c40f",
+   "#e74c3c"
+  ],
+  "seg1": "",
+  "seg2": "",
+  "diff": false,
+  "className": "",
+  "wires": [],
+  "z": "flow_carrefour",
+  "x": 890,
+  "y": 140,
+  "g": "G1"
+ },
+ {
+  "id": "txt_ped",
+  "type": "ui_text",
+  "group": "v3_g_cam",
+  "order": 3,
+  "width": "6",
+  "height": "1",
+  "name": "🚶 Piétons",
+  "label": "🚶 Piétons",
+  "format": "{{msg.payload}}",
+  "layout": "row-spread",
+  "className": "",
+  "wires": [],
+  "z": "flow_carrefour",
+  "x": 890,
+  "y": 200,
+  "g": "G1"
+ },
+ {
+  "id": "ch_cam",
+  "type": "ui_chart",
+  "name": "Files et piétons (caméra)",
+  "group": "v3_g_cam",
+  "order": 4,
+  "width": "6",
   "height": "4",
-  "label": "Latence MQTT (ms)",
+  "label": "Files et piétons (caméra)",
   "chartType": "line",
   "legend": "true",
   "xformat": "HH:mm:ss",
@@ -591,9 +404,9 @@
   "useOneColor": false,
   "useUTC": false,
   "colors": [
+   "#4fa3ff",
+   "#f39c12",
    "#2ecc71",
-   "#e67e22",
-   "#3498db",
    "#9b59b6",
    "#e74c3c",
    "#1abc9c",
@@ -604,208 +417,635 @@
   "outputs": 1,
   "useDifferentColor": false,
   "className": "",
-  "x": 640,
-  "y": 680,
   "wires": [
    []
-  ]
+  ],
+  "z": "flow_carrefour",
+  "x": 890,
+  "y": 260,
+  "g": "G1"
  },
  {
-  "id": "fn_lat",
-  "type": "function",
+  "id": "c2",
+  "type": "comment",
+  "name": "② DÉCISION : le contrôleur (Python + SUMO)",
+  "info": "Le contrôleur lit les files (caméra ou jumeau SUMO), décide la couleur et la durée des feux, et publie **carrefour/feux/etat** chaque seconde (QoS 0) et **carrefour/stats**.\n\nNode-RED affiche, trace les files et lève une alerte si une file dépasse 15 véhicules.",
+  "wires": [],
   "z": "flow_carrefour",
-  "name": "latences",
-  "func": "const s = msg.payload.sujets || {}; const out = [];\nconst pick = {'carrefour/feux/etat':'feux/etat', 'carrefour/feux/commande':'feux/commande', 'carrefour/video/comptage':'video'};\nfor (const k in pick) { if (s[k] && s[k].latence_moy_ms !== null) out.push({topic: pick[k], payload: s[k].latence_moy_ms}); }\nif (msg.payload.rtt_esp32_moy_ms !== null) out.push({topic:'RTT ESP32', payload: msg.payload.rtt_esp32_moy_ms});\nreturn [out];",
+  "x": 230,
+  "y": 420,
+  "g": "G2"
+ },
+ {
+  "id": "in_etat",
+  "type": "mqtt in",
+  "name": "carrefour/feux/etat  (QoS 0)",
+  "topic": "carrefour/feux/etat",
+  "qos": "0",
+  "datatype": "auto-detect",
+  "broker": "v3_broker1",
+  "nl": false,
+  "rap": true,
+  "rh": 0,
+  "inputs": 0,
+  "wires": [
+   [
+    "tpl_feux",
+    "fn_files",
+    "fn_alerte"
+   ]
+  ],
+  "z": "flow_carrefour",
+  "x": 230,
+  "y": 480,
+  "g": "G2"
+ },
+ {
+  "id": "fn_files",
+  "type": "function",
+  "name": "files A / B",
+  "func": "const p = msg.payload;\nnode.status({fill: p.sig_a==='green'?'green':'red', shape:'dot', text:`${p.phase} · files ${p.queue_a}/${p.queue_b}`});\nreturn [[{topic:'File A', payload:p.queue_a}, {topic:'File B', payload:p.queue_b}]];",
   "outputs": 1,
   "noerr": 0,
   "initialize": "",
   "finalize": "",
   "libs": [],
-  "x": 380,
-  "y": 680,
+  "info": "",
   "wires": [
    [
-    "ch_lat"
+    "ch_files"
    ]
-  ]
+  ],
+  "z": "flow_carrefour",
+  "x": 560,
+  "y": 480,
+  "g": "G2"
  },
  {
-  "id": "in_qos",
-  "type": "mqtt in",
+  "id": "fn_alerte",
+  "type": "function",
+  "name": "alerte bouchon (≥ 15)",
+  "func": "const p = msg.payload; const lim = 15; let a = null;\nif (p.queue_a >= lim) a = 'Axe A : ' + p.queue_a + ' véhicules en file';\nelse if (p.queue_b >= lim) a = 'Axe B : ' + p.queue_b + ' véhicules en file';\nif (!a) return null;\nconst now = Date.now(); if (now - (context.get('t') || 0) < 30000) return null; context.set('t', now);\nreturn {topic: '⚠️ Bouchon', payload: a};",
+  "outputs": 1,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "info": "",
+  "wires": [
+   [
+    "toast"
+   ]
+  ],
   "z": "flow_carrefour",
-  "name": "carrefour/qos",
-  "topic": "carrefour/qos",
+  "x": 560,
+  "y": 540,
+  "g": "G2"
+ },
+ {
+  "id": "toast",
+  "type": "ui_toast",
+  "position": "top right",
+  "displayTime": "5",
+  "highlight": "#e74c3c",
+  "sendall": true,
+  "outputs": 0,
+  "ok": "OK",
+  "cancel": "",
+  "raw": false,
+  "className": "",
+  "topic": "",
+  "name": "notification",
+  "wires": [],
+  "z": "flow_carrefour",
+  "x": 890,
+  "y": 540,
+  "g": "G2"
+ },
+ {
+  "id": "tpl_feux",
+  "type": "ui_template",
+  "group": "v3_g_feux",
+  "name": "feux A / B",
+  "order": 1,
+  "width": "6",
+  "height": "6",
+  "format": "<style>\n.feux{display:flex;justify-content:center;gap:28px;margin-top:6px}.feu{background:#0b0e12;padding:8px 10px;border-radius:14px;border:1px solid #232e3d}\n.lampe{width:34px;height:34px;border-radius:50%;margin:6px auto;background:#262b31;transition:all .2s}\n.r{background:#ff3b30;box-shadow:0 0 16px #ff3b30}.y{background:#ffc21a;box-shadow:0 0 16px #ffc21a}.g{background:#1bff5a;box-shadow:0 0 16px #1bff5a}\n.lab{text-align:center;font-weight:600;color:#9fb3c8}.why{font-size:13px;opacity:.9;text-align:center;margin-top:8px}</style>\n<div class=\"feux\">\n <div><div class=\"lab\">Axe A</div><div class=\"feu\"><div class=\"lampe\" ng-class=\"{r: msg.payload.sig_a=='red'}\"></div>\n  <div class=\"lampe\" ng-class=\"{y: msg.payload.sig_a=='yellow'}\"></div><div class=\"lampe\" ng-class=\"{g: msg.payload.sig_a=='green'}\"></div></div></div>\n <div><div class=\"lab\">Axe B</div><div class=\"feu\"><div class=\"lampe\" ng-class=\"{r: msg.payload.sig_b=='red'}\"></div>\n  <div class=\"lampe\" ng-class=\"{y: msg.payload.sig_b=='yellow'}\"></div><div class=\"lampe\" ng-class=\"{g: msg.payload.sig_b=='green'}\"></div></div></div>\n</div>\n<div class=\"why\"><b>{{msg.payload.phase}}</b> — {{msg.payload.reason}}</div>",
+  "storeOutMessages": true,
+  "fwdInMessages": false,
+  "resendOnRefresh": true,
+  "templateScope": "local",
+  "className": "",
+  "wires": [
+   []
+  ],
+  "z": "flow_carrefour",
+  "x": 890,
+  "y": 420,
+  "g": "G2"
+ },
+ {
+  "id": "ch_files",
+  "type": "ui_chart",
+  "name": "Files d'attente SUMO (véhicules à l'arrêt)",
+  "group": "v3_g_traf",
+  "order": 1,
+  "width": "8",
+  "height": "4",
+  "label": "Files d'attente SUMO (véhicules à l'arrêt)",
+  "chartType": "line",
+  "legend": "true",
+  "xformat": "HH:mm:ss",
+  "interpolate": "linear",
+  "nodata": "",
+  "dot": false,
+  "ymin": "0",
+  "ymax": "",
+  "removeOlder": "2",
+  "removeOlderPoints": "",
+  "removeOlderUnit": "60",
+  "cutout": 0,
+  "useOneColor": false,
+  "useUTC": false,
+  "colors": [
+   "#4fa3ff",
+   "#f39c12",
+   "#2ecc71",
+   "#9b59b6",
+   "#e74c3c",
+   "#1abc9c",
+   "#f1c40f",
+   "#95a5a6",
+   "#34495e"
+  ],
+  "outputs": 1,
+  "useDifferentColor": false,
+  "className": "",
+  "wires": [
+   []
+  ],
+  "z": "flow_carrefour",
+  "x": 890,
+  "y": 480,
+  "g": "G2"
+ },
+ {
+  "id": "in_stats",
+  "type": "mqtt in",
+  "name": "carrefour/stats  (QoS 0)",
+  "topic": "carrefour/stats",
   "qos": "0",
   "datatype": "auto-detect",
-  "broker": "broker1",
+  "broker": "v3_broker1",
   "nl": false,
   "rap": true,
   "rh": 0,
   "inputs": 0,
-  "x": 140,
+  "wires": [
+   [
+    "txt_wait",
+    "txt_pass"
+   ]
+  ],
+  "z": "flow_carrefour",
+  "x": 230,
+  "y": 600,
+  "g": "G2"
+ },
+ {
+  "id": "txt_wait",
+  "type": "ui_text",
+  "group": "v3_g_traf",
+  "order": 2,
+  "width": "8",
+  "height": "1",
+  "name": "⏱️ Attente moyenne",
+  "label": "⏱️ Attente moyenne",
+  "format": "{{msg.payload.mean_wait_s}} s",
+  "layout": "row-spread",
+  "className": "",
+  "wires": [],
+  "z": "flow_carrefour",
+  "x": 560,
+  "y": 600,
+  "g": "G2"
+ },
+ {
+  "id": "txt_pass",
+  "type": "ui_text",
+  "group": "v3_g_traf",
+  "order": 3,
+  "width": "8",
+  "height": "1",
+  "name": "🚗 Passés au carrefour / dans le réseau",
+  "label": "🚗 Passés au carrefour / dans le réseau",
+  "format": "{{msg.payload.passed_junction}} / {{msg.payload.in_network}}",
+  "layout": "row-spread",
+  "className": "",
+  "wires": [],
+  "z": "flow_carrefour",
+  "x": 560,
   "y": 660,
+  "g": "G2"
+ },
+ {
+  "id": "c3",
+  "type": "comment",
+  "name": "③ ACTIONNEUR : l'ESP32 et ses LED",
+  "info": "Le contrôleur envoie l'ordre sur **carrefour/feux/commande** (QoS 1 : il doit arriver).\nL'ESP32 répond sur **carrefour/esp32/ack**, publie son état sur **carrefour/esp32/etat**.\n\n**Testament (Last Will)** : si l'ESP32 se déconnecte brutalement, le broker publie lui-même « 0 » sur **carrefour/esp32/en_ligne** (message retenu).",
+  "wires": [],
+  "z": "flow_carrefour",
+  "x": 230,
+  "y": 800,
+  "g": "G3"
+ },
+ {
+  "id": "in_online",
+  "type": "mqtt in",
+  "name": "carrefour/esp32/en_ligne  (QoS 1)",
+  "topic": "carrefour/esp32/en_ligne",
+  "qos": "1",
+  "datatype": "auto-detect",
+  "broker": "v3_broker1",
+  "nl": false,
+  "rap": true,
+  "rh": 0,
+  "inputs": 0,
+  "wires": [
+   [
+    "fn_online"
+   ]
+  ],
+  "z": "flow_carrefour",
+  "x": 230,
+  "y": 860,
+  "g": "G3"
+ },
+ {
+  "id": "fn_online",
+  "type": "function",
+  "name": "en ligne ?",
+  "func": "const on = String(msg.payload) === '1';\nnode.status({fill: on?'green':'red', shape:'dot', text: on?'connecté':'hors ligne'});\nmsg.payload = on ? '🟢 connecté' : '🔴 hors ligne (testament MQTT)';\nreturn msg;",
+  "outputs": 1,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "info": "",
+  "wires": [
+   [
+    "txt_online"
+   ]
+  ],
+  "z": "flow_carrefour",
+  "x": 560,
+  "y": 860,
+  "g": "G3"
+ },
+ {
+  "id": "txt_online",
+  "type": "ui_text",
+  "group": "v3_g_esp",
+  "order": 1,
+  "width": "6",
+  "height": "1",
+  "name": "Carte ESP32",
+  "label": "Carte ESP32",
+  "format": "{{msg.payload}}",
+  "layout": "row-spread",
+  "className": "",
+  "wires": [],
+  "z": "flow_carrefour",
+  "x": 890,
+  "y": 860,
+  "g": "G3"
+ },
+ {
+  "id": "in_espetat",
+  "type": "mqtt in",
+  "name": "carrefour/esp32/etat  (QoS 0)",
+  "topic": "carrefour/esp32/etat",
+  "qos": "0",
+  "datatype": "auto-detect",
+  "broker": "v3_broker1",
+  "nl": false,
+  "rap": true,
+  "rh": 0,
+  "inputs": 0,
+  "wires": [
+   [
+    "fn_espetat",
+    "trg_watch"
+   ]
+  ],
+  "z": "flow_carrefour",
+  "x": 230,
+  "y": 920,
+  "g": "G3"
+ },
+ {
+  "id": "fn_espetat",
+  "type": "function",
+  "name": "LED + Wi-Fi",
+  "func": "const p = msg.payload; const ic = {red:'🔴', yellow:'🟡', green:'🟢'};\nreturn [{payload: `${p.mode} · route 1 ${ic[p.road1]||p.road1} · route 2 ${ic[p.road2]||p.road2}`}, {payload: p.rssi + ' dBm'}];",
+  "outputs": 2,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "info": "",
+  "wires": [
+   [
+    "txt_espetat"
+   ],
+   [
+    "txt_rssi"
+   ]
+  ],
+  "z": "flow_carrefour",
+  "x": 560,
+  "y": 920,
+  "g": "G3"
+ },
+ {
+  "id": "txt_espetat",
+  "type": "ui_text",
+  "group": "v3_g_esp",
+  "order": 2,
+  "width": "6",
+  "height": "1",
+  "name": "LED",
+  "label": "LED",
+  "format": "{{msg.payload}}",
+  "layout": "row-spread",
+  "className": "",
+  "wires": [],
+  "z": "flow_carrefour",
+  "x": 890,
+  "y": 920,
+  "g": "G3"
+ },
+ {
+  "id": "txt_rssi",
+  "type": "ui_text",
+  "group": "v3_g_esp",
+  "order": 3,
+  "width": "6",
+  "height": "1",
+  "name": "Signal Wi-Fi",
+  "label": "Signal Wi-Fi",
+  "format": "{{msg.payload}}",
+  "layout": "row-spread",
+  "className": "",
+  "wires": [],
+  "z": "flow_carrefour",
+  "x": 890,
+  "y": 980,
+  "g": "G3"
+ },
+ {
+  "id": "trg_watch",
+  "type": "trigger",
+  "name": "chien de garde : 10 s sans état",
+  "op1": "",
+  "op2": "⚠️ aucun état depuis 10 s",
+  "op1type": "nul",
+  "op2type": "str",
+  "duration": "10",
+  "extend": true,
+  "overrideDelay": false,
+  "units": "s",
+  "reset": "",
+  "bytopic": "all",
+  "topic": "topic",
+  "outputs": 1,
+  "wires": [
+   [
+    "txt_watch"
+   ]
+  ],
+  "z": "flow_carrefour",
+  "x": 560,
+  "y": 980,
+  "g": "G3"
+ },
+ {
+  "id": "txt_watch",
+  "type": "ui_text",
+  "group": "v3_g_esp",
+  "order": 4,
+  "width": "6",
+  "height": "1",
+  "name": "Surveillance",
+  "label": "Surveillance",
+  "format": "{{msg.payload}}",
+  "layout": "row-spread",
+  "className": "",
+  "wires": [],
+  "z": "flow_carrefour",
+  "x": 890,
+  "y": 1040,
+  "g": "G3"
+ },
+ {
+  "id": "in_ack",
+  "type": "mqtt in",
+  "name": "carrefour/esp32/ack  (QoS 0)",
+  "topic": "carrefour/esp32/ack",
+  "qos": "0",
+  "datatype": "auto-detect",
+  "broker": "v3_broker1",
+  "nl": false,
+  "rap": true,
+  "rh": 0,
+  "inputs": 0,
+  "wires": [
+   [
+    "fn_ack"
+   ]
+  ],
+  "z": "flow_carrefour",
+  "x": 230,
+  "y": 1040,
+  "g": "G3"
+ },
+ {
+  "id": "fn_ack",
+  "type": "function",
+  "name": "compter les accusés",
+  "func": "const n = (context.get('n') || 0) + 1; context.set('n', n);\nnode.status({text: n + ' accusés'});\nreturn {payload: n + ' ordres confirmés par la carte'};",
+  "outputs": 1,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "info": "",
+  "wires": [
+   [
+    "txt_ack"
+   ]
+  ],
+  "z": "flow_carrefour",
+  "x": 560,
+  "y": 1040,
+  "g": "G3"
+ },
+ {
+  "id": "txt_ack",
+  "type": "ui_text",
+  "group": "v3_g_esp",
+  "order": 5,
+  "width": "6",
+  "height": "1",
+  "name": "Accusés de réception",
+  "label": "Accusés de réception",
+  "format": "{{msg.payload}}",
+  "layout": "row-spread",
+  "className": "",
+  "wires": [],
+  "z": "flow_carrefour",
+  "x": 890,
+  "y": 1100,
+  "g": "G3"
+ },
+ {
+  "id": "c4",
+  "type": "comment",
+  "name": "④ QUALITÉ DE SERVICE MQTT",
+  "info": "Le moniteur QoS (Python) mesure pour chaque sujet : latence, pertes (trous dans les numéros de séquence), doublons et débit, plus l'acquittement du broker (PUBACK, QoS 1) et l'aller-retour ESP32. Il publie sur **carrefour/qos**.",
+  "wires": [],
+  "z": "flow_carrefour",
+  "x": 230,
+  "y": 1220,
+  "g": "G4"
+ },
+ {
+  "id": "in_qos",
+  "type": "mqtt in",
+  "name": "carrefour/qos  (QoS 0)",
+  "topic": "carrefour/qos",
+  "qos": "0",
+  "datatype": "auto-detect",
+  "broker": "v3_broker1",
+  "nl": false,
+  "rap": true,
+  "rh": 0,
+  "inputs": 0,
   "wires": [
    [
     "tpl_qos",
     "fn_lat"
    ]
-  ]
+  ],
+  "z": "flow_carrefour",
+  "x": 230,
+  "y": 1280,
+  "g": "G4"
  },
  {
-  "id": "fn_online",
+  "id": "fn_lat",
   "type": "function",
-  "z": "flow_carrefour",
-  "name": "en ligne ?",
-  "func": "msg.payload = String(msg.payload) === '1' ? '🟢 connecté' : '🔴 hors ligne';\nreturn msg;",
+  "name": "latences (ms)",
+  "func": "const s = msg.payload.sujets || {}; const out = [];\nconst pick = {'carrefour/feux/etat':'feux/etat', 'carrefour/feux/commande':'feux/commande', 'carrefour/video/comptage':'vidéo'};\nfor (const k in pick) { if (s[k] && s[k].latence_moy_ms !== null) out.push({topic: pick[k], payload: s[k].latence_moy_ms}); }\nif (msg.payload.rtt_esp32_moy_ms !== null) out.push({topic:'aller-retour ESP32', payload: msg.payload.rtt_esp32_moy_ms});\nreturn [out];",
   "outputs": 1,
   "noerr": 0,
   "initialize": "",
   "finalize": "",
   "libs": [],
-  "x": 380,
-  "y": 760,
+  "info": "",
   "wires": [
    [
-    "txt_online"
+    "ch_lat"
    ]
-  ]
+  ],
+  "z": "flow_carrefour",
+  "x": 560,
+  "y": 1280,
+  "g": "G4"
  },
  {
-  "id": "txt_online",
-  "type": "ui_text",
-  "z": "flow_carrefour",
-  "group": "g_esp",
-  "order": 1,
-  "width": "6",
-  "height": "1",
-  "name": "ESP32",
-  "label": "ESP32",
-  "format": "{{msg.payload}}",
-  "layout": "row-spread",
-  "className": "",
-  "x": 640,
-  "y": 760,
-  "wires": []
- },
- {
-  "id": "in_online",
-  "type": "mqtt in",
-  "z": "flow_carrefour",
-  "name": "carrefour/esp32/en_ligne",
-  "topic": "carrefour/esp32/en_ligne",
-  "qos": "1",
-  "datatype": "auto-detect",
-  "broker": "broker1",
-  "nl": false,
-  "rap": true,
-  "rh": 0,
-  "inputs": 0,
-  "x": 140,
-  "y": 760,
-  "wires": [
-   [
-    "fn_online"
-   ]
-  ]
- },
- {
-  "id": "txt_espetat",
-  "type": "ui_text",
-  "z": "flow_carrefour",
-  "group": "g_esp",
+  "id": "ch_lat",
+  "type": "ui_chart",
+  "name": "Latence MQTT (ms)",
+  "group": "v3_g_qos",
   "order": 2,
-  "width": "6",
-  "height": "1",
-  "name": "Mode / LED route1-route2",
-  "label": "Mode / LED route1-route2",
-  "format": "{{msg.payload.mode}} : {{msg.payload.road1}} / {{msg.payload.road2}}",
-  "layout": "row-spread",
+  "width": "8",
+  "height": "4",
+  "label": "Latence MQTT (ms)",
+  "chartType": "line",
+  "legend": "true",
+  "xformat": "HH:mm:ss",
+  "interpolate": "linear",
+  "nodata": "",
+  "dot": false,
+  "ymin": "0",
+  "ymax": "",
+  "removeOlder": "2",
+  "removeOlderPoints": "",
+  "removeOlderUnit": "60",
+  "cutout": 0,
+  "useOneColor": false,
+  "useUTC": false,
+  "colors": [
+   "#4fa3ff",
+   "#f39c12",
+   "#2ecc71",
+   "#9b59b6",
+   "#e74c3c",
+   "#1abc9c",
+   "#f1c40f",
+   "#95a5a6",
+   "#34495e"
+  ],
+  "outputs": 1,
+  "useDifferentColor": false,
   "className": "",
-  "x": 640,
-  "y": 800,
-  "wires": []
- },
- {
-  "id": "txt_rssi",
-  "type": "ui_text",
-  "z": "flow_carrefour",
-  "group": "g_esp",
-  "order": 3,
-  "width": "6",
-  "height": "1",
-  "name": "Signal Wi-Fi (RSSI)",
-  "label": "Signal Wi-Fi (RSSI)",
-  "format": "{{msg.payload.rssi}} dBm",
-  "layout": "row-spread",
-  "className": "",
-  "x": 640,
-  "y": 840,
-  "wires": []
- },
- {
-  "id": "in_espetat",
-  "type": "mqtt in",
-  "z": "flow_carrefour",
-  "name": "carrefour/esp32/etat",
-  "topic": "carrefour/esp32/etat",
-  "qos": "0",
-  "datatype": "auto-detect",
-  "broker": "broker1",
-  "nl": false,
-  "rap": true,
-  "rh": 0,
-  "inputs": 0,
-  "x": 140,
-  "y": 820,
   "wires": [
-   [
-    "txt_espetat",
-    "txt_rssi"
-   ]
-  ]
+   []
+  ],
+  "z": "flow_carrefour",
+  "x": 890,
+  "y": 1280,
+  "g": "G4"
  },
  {
-  "id": "out_cmd",
-  "type": "mqtt out",
+  "id": "tpl_qos",
+  "type": "ui_template",
+  "group": "v3_g_qos",
+  "name": "tableau QoS",
+  "order": 1,
+  "width": "8",
+  "height": "5",
+  "format": "<style>.q{width:100%;font-size:12px;border-collapse:collapse}.q th{color:#9fb3c8;font-weight:600;text-align:center;padding:3px}\n.q td{text-align:center;padding:3px;border-top:1px solid #232e3d}.q td:first-child,.q th:first-child{text-align:left}.ok{color:#2ecc71}.ko{color:#ff6b5b}</style>\n<table class=\"q\"><tr><th>sujet</th><th>QoS</th><th>reçus</th><th>perte</th><th>latence</th><th>msg/s</th></tr>\n<tr ng-repeat=\"(k, s) in msg.payload.sujets\"><td>{{k.replace('carrefour/','')}}</td><td>{{s.qos}}</td><td>{{s.recus}}</td>\n<td ng-class=\"{ok: s.perte_pct==0, ko: s.perte_pct>0}\">{{s.perte_pct}} %</td><td>{{s.latence_moy_ms}} ms</td><td>{{s.debit_msg_s}}</td></tr></table>\n<p style=\"font-size:12px;color:#9fb3c8\">PUBACK broker (QoS 1) : <b>{{msg.payload.puback_moy_ms}} ms</b> · aller-retour ESP32 : <b>{{msg.payload.rtt_esp32_moy_ms}} ms</b></p>",
+  "storeOutMessages": true,
+  "fwdInMessages": false,
+  "resendOnRefresh": true,
+  "templateScope": "local",
+  "className": "",
+  "wires": [
+   []
+  ],
   "z": "flow_carrefour",
-  "name": "carrefour/cmd",
-  "topic": "carrefour/cmd",
-  "qos": "1",
-  "retain": "false",
-  "respTopic": "",
-  "contentType": "",
-  "userProps": "",
-  "correl": "",
-  "expiry": "",
-  "broker": "broker1",
-  "x": 660,
-  "y": 920,
-  "wires": []
+  "x": 890,
+  "y": 1220,
+  "g": "G4"
  },
  {
-  "id": "out_mode",
-  "type": "mqtt out",
+  "id": "c5",
+  "type": "comment",
+  "name": "⑤ COMMANDES : Node-RED → système (QoS 1)",
+  "info": "Les boutons du tableau de bord envoient une commande JSON. Le nœud « horodater + valider » ajoute l'heure et un numéro, refuse les actions inconnues, puis publie sur **carrefour/cmd** (contrôleur) ou **carrefour/esp32/mode** (carte), en QoS 1 : une commande ne doit pas se perdre.",
+  "wires": [],
   "z": "flow_carrefour",
-  "name": "carrefour/esp32/mode",
-  "topic": "carrefour/esp32/mode",
-  "qos": "1",
-  "retain": "false",
-  "respTopic": "",
-  "contentType": "",
-  "userProps": "",
-  "correl": "",
-  "expiry": "",
-  "broker": "broker1",
-  "x": 680,
-  "y": 1080,
-  "wires": []
+  "x": 230,
+  "y": 1480,
+  "g": "G5"
  },
  {
   "id": "bt_urg",
   "type": "ui_button",
-  "z": "flow_carrefour",
   "name": "🚨 Urgence",
-  "group": "g_cmd",
+  "group": "v3_g_cmd",
   "order": 1,
   "width": "3",
   "height": "1",
@@ -820,20 +1060,21 @@
   "payloadType": "json",
   "topic": "",
   "topicType": "str",
-  "x": 380,
-  "y": 900,
   "wires": [
    [
-    "out_cmd"
+    "fn_cmd"
    ]
-  ]
+  ],
+  "z": "flow_carrefour",
+  "x": 230,
+  "y": 1540,
+  "g": "G5"
  },
  {
   "id": "bt_rep",
   "type": "ui_button",
-  "z": "flow_carrefour",
   "name": "✅ Reprendre",
-  "group": "g_cmd",
+  "group": "v3_g_cmd",
   "order": 2,
   "width": "3",
   "height": "1",
@@ -848,20 +1089,21 @@
   "payloadType": "json",
   "topic": "",
   "topicType": "str",
-  "x": 380,
-  "y": 940,
   "wires": [
    [
-    "out_cmd"
+    "fn_cmd"
    ]
-  ]
+  ],
+  "z": "flow_carrefour",
+  "x": 230,
+  "y": 1600,
+  "g": "G5"
  },
  {
   "id": "bt_pause",
   "type": "ui_button",
-  "z": "flow_carrefour",
   "name": "⏸ Pause",
-  "group": "g_cmd",
+  "group": "v3_g_cmd",
   "order": 3,
   "width": "3",
   "height": "1",
@@ -869,27 +1111,28 @@
   "label": "⏸ Pause",
   "tooltip": "",
   "color": "",
-  "bgcolor": "",
+  "bgcolor": "#34495e",
   "className": "",
   "icon": "",
   "payload": "{\"action\": \"pause\"}",
   "payloadType": "json",
   "topic": "",
   "topicType": "str",
-  "x": 380,
-  "y": 980,
   "wires": [
    [
-    "out_cmd"
+    "fn_cmd"
    ]
-  ]
+  ],
+  "z": "flow_carrefour",
+  "x": 230,
+  "y": 1660,
+  "g": "G5"
  },
  {
   "id": "bt_cont",
   "type": "ui_button",
-  "z": "flow_carrefour",
   "name": "▶ Continuer",
-  "group": "g_cmd",
+  "group": "v3_g_cmd",
   "order": 4,
   "width": "3",
   "height": "1",
@@ -897,27 +1140,68 @@
   "label": "▶ Continuer",
   "tooltip": "",
   "color": "",
-  "bgcolor": "",
+  "bgcolor": "#2f80ed",
   "className": "",
   "icon": "",
   "payload": "{\"action\": \"continuer\"}",
   "payloadType": "json",
   "topic": "",
   "topicType": "str",
-  "x": 380,
-  "y": 1020,
+  "wires": [
+   [
+    "fn_cmd"
+   ]
+  ],
+  "z": "flow_carrefour",
+  "x": 230,
+  "y": 1720,
+  "g": "G5"
+ },
+ {
+  "id": "fn_cmd",
+  "type": "function",
+  "name": "horodater + valider",
+  "func": "const ok = ['urgence','reprendre','pause','continuer'];\nif (!ok.includes(msg.payload.action)) { node.warn('commande refusée'); return null; }\nconst seq = (context.get('seq') || 0) + 1; context.set('seq', seq);\nmsg.payload.seq = seq; msg.payload.ts = Date.now() / 1000; msg.payload.source = 'node-red';\nnode.status({fill:'blue', shape:'ring', text: msg.payload.action + ' #' + seq});\nreturn msg;",
+  "outputs": 1,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "info": "",
   "wires": [
    [
     "out_cmd"
    ]
-  ]
+  ],
+  "z": "flow_carrefour",
+  "x": 560,
+  "y": 1600,
+  "g": "G5"
+ },
+ {
+  "id": "out_cmd",
+  "type": "mqtt out",
+  "name": "carrefour/cmd  (QoS 1)",
+  "topic": "carrefour/cmd",
+  "qos": "1",
+  "retain": "false",
+  "respTopic": "",
+  "contentType": "",
+  "userProps": "",
+  "correl": "",
+  "expiry": "",
+  "broker": "v3_broker1",
+  "wires": [],
+  "z": "flow_carrefour",
+  "x": 890,
+  "y": 1600,
+  "g": "G5"
  },
  {
   "id": "bt_auto",
   "type": "ui_button",
-  "z": "flow_carrefour",
   "name": "ESP32 : auto",
-  "group": "g_cmd",
+  "group": "v3_g_cmd",
   "order": 5,
   "width": "3",
   "height": "1",
@@ -932,20 +1216,21 @@
   "payloadType": "json",
   "topic": "",
   "topicType": "str",
-  "x": 380,
-  "y": 1060,
   "wires": [
    [
     "out_mode"
    ]
-  ]
+  ],
+  "z": "flow_carrefour",
+  "x": 230,
+  "y": 1780,
+  "g": "G5"
  },
  {
   "id": "bt_nuit",
   "type": "ui_button",
-  "z": "flow_carrefour",
   "name": "ESP32 : nuit",
-  "group": "g_cmd",
+  "group": "v3_g_cmd",
   "order": 6,
   "width": "3",
   "height": "1",
@@ -960,12 +1245,413 @@
   "payloadType": "json",
   "topic": "",
   "topicType": "str",
-  "x": 380,
-  "y": 1100,
   "wires": [
    [
     "out_mode"
    ]
-  ]
+  ],
+  "z": "flow_carrefour",
+  "x": 230,
+  "y": 1840,
+  "g": "G5"
+ },
+ {
+  "id": "out_mode",
+  "type": "mqtt out",
+  "name": "carrefour/esp32/mode  (QoS 1)",
+  "topic": "carrefour/esp32/mode",
+  "qos": "1",
+  "retain": "false",
+  "respTopic": "",
+  "contentType": "",
+  "userProps": "",
+  "correl": "",
+  "expiry": "",
+  "broker": "v3_broker1",
+  "wires": [],
+  "z": "flow_carrefour",
+  "x": 890,
+  "y": 1780,
+  "g": "G5"
+ },
+ {
+  "id": "c6",
+  "type": "comment",
+  "name": "⑥ MONITEUR : tous les messages (carrefour/#)",
+  "info": "Abonnement à **carrefour/#** (le # = tous les sous-sujets). Chaque message est compté par sujet ; une fois par seconde on calcule le débit (msg/s) et on anime le schéma de la page « Architecture & MQTT ».",
+  "wires": [],
+  "z": "flow_carrefour",
+  "x": 230,
+  "y": 1960,
+  "g": "G6"
+ },
+ {
+  "id": "in_all",
+  "type": "mqtt in",
+  "name": "carrefour/#  (QoS 0)",
+  "topic": "carrefour/#",
+  "qos": "0",
+  "datatype": "auto-detect",
+  "broker": "v3_broker1",
+  "nl": false,
+  "rap": true,
+  "rh": 0,
+  "inputs": 0,
+  "wires": [
+   [
+    "fn_count"
+   ]
+  ],
+  "z": "flow_carrefour",
+  "x": 230,
+  "y": 2020,
+  "g": "G6"
+ },
+ {
+  "id": "fn_count",
+  "type": "function",
+  "name": "compter par sujet",
+  "func": "const c = flow.get('compte') || {}; const k = msg.topic;\nc[k] = c[k] || {n: 0, last: 0, prev: 0, extrait: ''};\nc[k].n++; c[k].last = Date.now();\nlet p = msg.payload; try { p = typeof p === 'string' ? p : JSON.stringify(p); } catch (e) {}\nc[k].extrait = String(p).slice(0, 70);\nflow.set('compte', c);\nreturn null;",
+  "outputs": 1,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "info": "",
+  "wires": [
+   []
+  ],
+  "z": "flow_carrefour",
+  "x": 560,
+  "y": 2020,
+  "g": "G6"
+ },
+ {
+  "id": "tick",
+  "type": "inject",
+  "name": "chaque seconde",
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "1",
+  "crontab": "",
+  "once": true,
+  "onceDelay": "1",
+  "topic": "",
+  "payload": "",
+  "payloadType": "date",
+  "wires": [
+   [
+    "fn_rate"
+   ]
+  ],
+  "z": "flow_carrefour",
+  "x": 230,
+  "y": 2080,
+  "g": "G6"
+ },
+ {
+  "id": "fn_rate",
+  "type": "function",
+  "name": "débit + activité",
+  "func": "const c = flow.get('compte') || {}; const now = Date.now(); const out = {};\nconst qos = {'carrefour/video/comptage':0,'carrefour/feux/etat':0,'carrefour/feux/commande':1,'carrefour/esp32/ack':0,'carrefour/esp32/etat':0,'carrefour/esp32/en_ligne':1,'carrefour/stats':0,'carrefour/qos':0,'carrefour/cmd':1,'carrefour/esp32/mode':1,'carrefour/nodered/en_ligne':1};\nfor (const k in c) { const r = c[k].n - c[k].prev; c[k].prev = c[k].n;\n  out[k] = {n: c[k].n, rate: r, actif: now - c[k].last < 1500, age: Math.round((now - c[k].last)/1000), qos: qos[k] ?? '?', extrait: c[k].extrait}; }\nflow.set('compte', c);\nreturn {payload: out};",
+  "outputs": 1,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "info": "",
+  "wires": [
+   [
+    "tpl_arch",
+    "tpl_topics"
+   ]
+  ],
+  "z": "flow_carrefour",
+  "x": 560,
+  "y": 2080,
+  "g": "G6"
+ },
+ {
+  "id": "tpl_arch",
+  "type": "ui_template",
+  "group": "v3_g_arch",
+  "name": "schéma animé",
+  "order": 1,
+  "width": "16",
+  "height": "8",
+  "format": "<style>\n.arch{width:100%;font-family:Segoe UI,Roboto,sans-serif}.arch svg{width:100%;height:auto}\n.bx rect{fill:#151b24;stroke:#2d3a4d;stroke-width:2;rx:14}.bx text{fill:#e8edf2;font-size:15px;font-weight:600;text-anchor:middle}\n.bx .s{fill:#93a4b8;font-size:11.5px;font-weight:400}.ln{stroke:#2d3a4d;stroke-width:3;fill:none !important;marker-end:url(#ar)}\n.ln.on{stroke:#4fa3ff;stroke-width:3;stroke-dasharray:10 7;animation:fl .6s linear infinite;fill:none !important}\n.lb{fill:#9fb3c8;font-size:11px;text-anchor:middle}.lb.on{fill:#cfe4ff;font-weight:600}\n.q1{fill:#ffc21a}.q0{fill:#7f8c8d}\n@keyframes fl{to{stroke-dashoffset:-17}}.broker rect{fill:#13233a;stroke:#4fa3ff}\n</style>\n<div class=\"arch\"><svg viewBox=\"0 0 1100 430\">\n<defs><marker id=\"ar\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"12\" markerHeight=\"12\" markerUnits=\"userSpaceOnUse\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" fill=\"#4f6178\"/></marker></defs>\n<g class=\"bx\"><rect x=\"20\" y=\"40\" width=\"200\" height=\"80\"/><text x=\"120\" y=\"75\">🎥 Caméra + YOLO</text><text class=\"s\" x=\"120\" y=\"98\">Python · OpenCV</text></g>\n<g class=\"bx\"><rect x=\"20\" y=\"300\" width=\"200\" height=\"80\"/><text x=\"120\" y=\"335\">🤖 Contrôleur / IA</text><text class=\"s\" x=\"120\" y=\"358\">Python · SUMO (TraCI)</text></g>\n<g class=\"bx broker\"><rect x=\"440\" y=\"160\" width=\"220\" height=\"100\"/><text x=\"550\" y=\"200\">📡 Mosquitto</text><text class=\"s\" x=\"550\" y=\"224\">broker MQTT · port 1883</text></g>\n<g class=\"bx\"><rect x=\"880\" y=\"40\" width=\"200\" height=\"80\"/><text x=\"980\" y=\"75\">💡 ESP32</text><text class=\"s\" x=\"980\" y=\"98\">LED · Wi-Fi · PubSubClient</text></g>\n<g class=\"bx\"><rect x=\"880\" y=\"300\" width=\"200\" height=\"80\"/><text x=\"980\" y=\"335\">📊 Node-RED</text><text class=\"s\" x=\"980\" y=\"358\">tableau de bord · commandes</text></g>\n<path class=\"ln\" ng-class=\"{on: on('carrefour/video/comptage')}\" d=\"M220,80 C330,80 360,180 440,190\"/>\n<text class=\"lb\" ng-class=\"{on: on('carrefour/video/comptage')}\" x=\"330\" y=\"110\">video/comptage · QoS 0 · {{r('carrefour/video/comptage')}}/s</text>\n<path class=\"ln\" ng-class=\"{on: on('carrefour/feux/etat')}\" d=\"M220,330 C330,330 360,250 440,240\"/>\n<text class=\"lb\" ng-class=\"{on: on('carrefour/feux/etat')}\" x=\"320\" y=\"300\">feux/etat + stats · QoS 0 · {{r('carrefour/feux/etat')}}/s</text>\n<path class=\"ln\" ng-class=\"{on: on('carrefour/feux/commande')}\" d=\"M660,185 C760,170 790,80 880,80\"/>\n<text class=\"lb\" ng-class=\"{on: on('carrefour/feux/commande')}\" x=\"770\" y=\"112\">feux/commande · <tspan class=\"q1\">QoS 1</tspan> · {{r('carrefour/feux/commande')}}/s</text>\n<path class=\"ln\" ng-class=\"{on: on('carrefour/esp32/etat') || on('carrefour/esp32/ack')}\" d=\"M880,100 C800,130 740,200 660,205\"/>\n<text class=\"lb\" ng-class=\"{on: on('carrefour/esp32/etat') || on('carrefour/esp32/ack')}\" x=\"800\" y=\"165\">esp32/ack + etat · QoS 0</text>\n<path class=\"ln\" ng-class=\"{on: on('carrefour/qos') || on('carrefour/feux/etat')}\" d=\"M660,235 C760,250 790,340 880,340\"/>\n<text class=\"lb\" ng-class=\"{on: on('carrefour/qos') || on('carrefour/feux/etat')}\" x=\"770\" y=\"282\">tous les sujets (carrefour/#)</text>\n<path class=\"ln\" ng-class=\"{on: on('carrefour/cmd')}\" d=\"M880,360 C700,410 400,410 220,360\"/>\n<text class=\"lb\" ng-class=\"{on: on('carrefour/cmd')}\" x=\"550\" y=\"415\">cmd (urgence, pause…) · <tspan class=\"q1\">QoS 1</tspan></text>\n<text x=\"550\" y=\"140\" class=\"lb\">ESP32 : <tspan ng-style=\"{fill: esp()=='1' ? '#2ecc71' : '#ff6b5b'}\">{{esp()=='1' ? 'en ligne' : 'hors ligne'}}</tspan> (testament MQTT)</text>\n</svg></div>\n<script>(function(scope){\n scope.on = function(k){ return scope.msg && scope.msg.payload && scope.msg.payload[k] && scope.msg.payload[k].actif; };\n scope.r = function(k){ return (scope.msg && scope.msg.payload && scope.msg.payload[k]) ? scope.msg.payload[k].rate : 0; };\n scope.esp = function(){ const p = scope.msg && scope.msg.payload && scope.msg.payload['carrefour/esp32/en_ligne']; return p ? p.extrait : '0'; };\n})(scope);</script>",
+  "storeOutMessages": true,
+  "fwdInMessages": false,
+  "resendOnRefresh": true,
+  "templateScope": "local",
+  "className": "",
+  "wires": [
+   []
+  ],
+  "z": "flow_carrefour",
+  "x": 890,
+  "y": 2020,
+  "g": "G6"
+ },
+ {
+  "id": "tpl_topics",
+  "type": "ui_template",
+  "group": "v3_g_top",
+  "name": "tableau des sujets",
+  "order": 1,
+  "width": "10",
+  "height": "7",
+  "format": "<style>.t{width:100%;font-size:12px;border-collapse:collapse}.t th{color:#9fb3c8;text-align:left;padding:3px}\n.t td{padding:3px;border-top:1px solid #232e3d}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#3a4656;margin-right:6px}.dot.on{background:#2ecc71;box-shadow:0 0 8px #2ecc71}\n.ex{color:#7f8fa3;font-family:monospace;font-size:11px}</style>\n<table class=\"t\"><tr><th>sujet</th><th>QoS</th><th>reçus</th><th>msg/s</th><th>dernier message</th></tr>\n<tr ng-repeat=\"(k, s) in msg.payload\"><td><span class=\"dot\" ng-class=\"{on: s.actif}\"></span>{{k}}</td><td>{{s.qos}}</td><td>{{s.n}}</td><td>{{s.rate}}</td><td class=\"ex\">{{s.extrait}}</td></tr></table>",
+  "storeOutMessages": true,
+  "fwdInMessages": false,
+  "resendOnRefresh": true,
+  "templateScope": "local",
+  "className": "",
+  "wires": [
+   []
+  ],
+  "z": "flow_carrefour",
+  "x": 890,
+  "y": 2080,
+  "g": "G6"
+ },
+ {
+  "id": "G1",
+  "type": "group",
+  "z": "flow_carrefour",
+  "name": "① Capteur — caméra + YOLO",
+  "nodes": [
+   "c1",
+   "in_cam",
+   "fn_cam",
+   "ga_camA",
+   "ga_camB",
+   "txt_ped",
+   "ch_cam"
+  ],
+  "style": {
+   "stroke": "#3498db",
+   "fill": "#3498db",
+   "fill-opacity": "0.08",
+   "label": true,
+   "color": "#3498db"
+  },
+  "x": 110,
+  "y": 35,
+  "w": 920,
+  "h": 260
+ },
+ {
+  "id": "G2",
+  "type": "group",
+  "z": "flow_carrefour",
+  "name": "② Décision — contrôleur / IA",
+  "nodes": [
+   "c2",
+   "in_etat",
+   "fn_files",
+   "fn_alerte",
+   "toast",
+   "tpl_feux",
+   "ch_files",
+   "in_stats",
+   "txt_wait",
+   "txt_pass"
+  ],
+  "style": {
+   "stroke": "#9b59b6",
+   "fill": "#9b59b6",
+   "fill-opacity": "0.08",
+   "label": true,
+   "color": "#9b59b6"
+  },
+  "x": 110,
+  "y": 375,
+  "w": 920,
+  "h": 320
+ },
+ {
+  "id": "G3",
+  "type": "group",
+  "z": "flow_carrefour",
+  "name": "③ Actionneur — ESP32",
+  "nodes": [
+   "c3",
+   "in_online",
+   "fn_online",
+   "txt_online",
+   "in_espetat",
+   "fn_espetat",
+   "txt_espetat",
+   "txt_rssi",
+   "trg_watch",
+   "txt_watch",
+   "in_ack",
+   "fn_ack",
+   "txt_ack"
+  ],
+  "style": {
+   "stroke": "#2ecc71",
+   "fill": "#2ecc71",
+   "fill-opacity": "0.08",
+   "label": true,
+   "color": "#2ecc71"
+  },
+  "x": 110,
+  "y": 755,
+  "w": 920,
+  "h": 380
+ },
+ {
+  "id": "G4",
+  "type": "group",
+  "z": "flow_carrefour",
+  "name": "④ Qualité de service MQTT",
+  "nodes": [
+   "c4",
+   "in_qos",
+   "fn_lat",
+   "ch_lat",
+   "tpl_qos"
+  ],
+  "style": {
+   "stroke": "#f39c12",
+   "fill": "#f39c12",
+   "fill-opacity": "0.08",
+   "label": true,
+   "color": "#f39c12"
+  },
+  "x": 110,
+  "y": 1175,
+  "w": 920,
+  "h": 140
+ },
+ {
+  "id": "G5",
+  "type": "group",
+  "z": "flow_carrefour",
+  "name": "⑤ Commandes Node-RED → système",
+  "nodes": [
+   "c5",
+   "bt_urg",
+   "bt_rep",
+   "bt_pause",
+   "bt_cont",
+   "fn_cmd",
+   "out_cmd",
+   "bt_auto",
+   "bt_nuit",
+   "out_mode"
+  ],
+  "style": {
+   "stroke": "#e74c3c",
+   "fill": "#e74c3c",
+   "fill-opacity": "0.08",
+   "label": true,
+   "color": "#e74c3c"
+  },
+  "x": 110,
+  "y": 1435,
+  "w": 920,
+  "h": 440
+ },
+ {
+  "id": "G6",
+  "type": "group",
+  "z": "flow_carrefour",
+  "name": "⑥ Moniteur d'architecture",
+  "nodes": [
+   "c6",
+   "in_all",
+   "fn_count",
+   "tick",
+   "fn_rate",
+   "tpl_arch",
+   "tpl_topics"
+  ],
+  "style": {
+   "stroke": "#1abc9c",
+   "fill": "#1abc9c",
+   "fill-opacity": "0.08",
+   "label": true,
+   "color": "#1abc9c"
+  },
+  "x": 110,
+  "y": 1915,
+  "w": 920,
+  "h": 200
+ },
+ {
+  "id": "doc0",
+  "type": "comment",
+  "z": "flow_doc",
+  "name": "📌 Le projet en une phrase",
+  "info": "Une vidéo réelle d'un carrefour est analysée (YOLO) ; un jumeau numérique (SUMO, ou la 3D Three.js) rejoue le trafic ; un contrôleur / une IA décide les feux ; les ordres partent en MQTT vers l'ESP32 qui allume les LED ; Node-RED supervise et peut envoyer des commandes.",
+  "x": 200,
+  "y": 80,
+  "wires": []
+ },
+ {
+  "id": "doc1",
+  "type": "comment",
+  "z": "flow_doc",
+  "name": "1️⃣ Étapes",
+  "info": "1. Analyse vidéo (Python + YOLO) → comptages par axe et piétons.\n2. Décision (contrôleur adaptatif ou IA).\n3. Publication MQTT (Mosquitto).\n4. ESP32 : reçoit l'ordre, allume les LED, accuse réception.\n5. Node-RED : tableau de bord, alertes, commandes.",
+  "x": 620,
+  "y": 80,
+  "wires": []
+ },
+ {
+  "id": "doc2",
+  "type": "comment",
+  "z": "flow_doc",
+  "name": "📡 MQTT",
+  "info": "MQTT = Message Queuing Telemetry Transport : protocole léger publication / abonnement au-dessus de TCP.\nLe **broker** (Mosquitto) reçoit les messages publiés sur un **sujet** (topic) et les distribue aux abonnés. Personne ne se connaît : tout passe par le broker.",
+  "x": 200,
+  "y": 160,
+  "wires": []
+ },
+ {
+  "id": "doc3",
+  "type": "comment",
+  "z": "flow_doc",
+  "name": "📶 QoS (qualité de service)",
+  "info": "QoS 0 : au plus une fois (mesures chaque seconde : une perte est remplacée par la suivante).\nQoS 1 : au moins une fois, avec accusé PUBACK (ordres de feux, commandes : ils doivent arriver ; un doublon est sans danger).\nQoS 2 : exactement une fois, 4 échanges : inutile ici, plus lent.",
+  "x": 620,
+  "y": 160,
+  "wires": []
+ },
+ {
+  "id": "doc4",
+  "type": "comment",
+  "z": "flow_doc",
+  "name": "🪦 Testament (Last Will) et messages retenus",
+  "info": "À la connexion, l'ESP32 déclare un testament : si elle disparaît sans se déconnecter proprement, le broker publie « 0 » sur carrefour/esp32/en_ligne. Le message est **retenu** : un nouvel abonné connaît tout de suite l'état. Node-RED fait de même sur carrefour/nodered/en_ligne.",
+  "x": 200,
+  "y": 240,
+  "wires": []
+ },
+ {
+  "id": "doc5",
+  "type": "comment",
+  "z": "flow_doc",
+  "name": "🛡️ Sécurité côté ESP32",
+  "info": "Chien de garde (TTL) : sans nouvel ordre pendant ttl_ms, la carte passe seule au rouge.\nVerrou : jamais vert sur les deux axes en même temps.",
+  "x": 620,
+  "y": 240,
+  "wires": []
+ },
+ {
+  "id": "doc6",
+  "type": "comment",
+  "z": "flow_doc",
+  "name": "🗂️ Sujets",
+  "info": "carrefour/video/comptage (QoS 0) · carrefour/feux/etat (0) · carrefour/stats (0) · carrefour/qos (0)\ncarrefour/feux/commande (1) · carrefour/esp32/ack (0) · carrefour/esp32/etat (0) · carrefour/esp32/en_ligne (1, retenu)\ncarrefour/cmd (1) · carrefour/esp32/mode (1)",
+  "x": 200,
+  "y": 320,
+  "wires": []
  }
 ]

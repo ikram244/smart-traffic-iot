@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Jumeau numérique SUMO — vue 3D</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0e1116; font-family: "Segoe UI", system-ui, sans-serif; }
+  #c { display: block; width: 100%; height: 100%; }
+  body.split #c { width: 58% !important; }
+  .panel { position: absolute; background: rgba(18, 22, 28, 0.85); color: #e8edf2; border-radius: 10px;
+           padding: 9px 12px; font-size: 12.5px; box-shadow: 0 2px 12px rgba(0,0,0,.35); }
+  #hud { left: 12px; top: 12px; max-width: 360px; line-height: 1.5; }
+  #hud .big { font-size: 15px; font-weight: 600; }
+  .lamp { display: inline-block; width: 13px; height: 13px; border-radius: 50%; margin: 2px; background: #333; vertical-align: middle; }
+  .muted { color: #9aa6b2; font-size: 11.5px; }
+  #controls { left: 12px; bottom: 12px; display: flex; gap: 10px; align-items: center; }
+  body.split #controls { right: calc(42% + 12px); }
+  #controls select { background: #2b3440; color: #e8edf2; border: 1px solid #44505e; border-radius: 6px; padding: 5px 10px; }
+  #wait { left: 50%; top: 45%; transform: translate(-50%,-50%); text-align: center; font-size: 14px; max-width: 420px; }
+  body.split #wait { left: 29%; }
+  #vidwrap { position: absolute; display: none; background: #000; }
+  body.split #vidwrap { display: block; right: 0; top: 0; bottom: 0; width: 42%; border-left: 2px solid #2b3440; }
+  #vidwrap video { width: 100%; height: 100%; object-fit: contain; display: block; }
+  #vidlabel { position: absolute; left: 10px; top: 10px; background: rgba(18,22,28,.85); color: #e8edf2; padding: 4px 9px; border-radius: 6px; font-size: 12px; }
+</style>
+<script id="three-src" type="text/plain">__THREE__</script>
+<script id="orbit-src" type="text/plain">__ORBIT__</script>
+<script>
+// Three.js est inclus dans la page (fonctionne sans internet) : on le décode et on le déclare comme module « three ».
+(function () {
+  const dec = id => new TextDecoder().decode(Uint8Array.from(atob(document.getElementById(id).textContent.trim()), c => c.charCodeAt(0)));
+  const url = (id) => URL.createObjectURL(new Blob([dec(id)], { type: "text/javascript" }));
+  const im = document.createElement("script");
+  im.type = "importmap";
+  im.textContent = JSON.stringify({ imports: { three: url("three-src") } });
+  document.currentScript.after(im);
+  window.__ORBIT_URL = url("orbit-src");
+})();
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud" class="panel">
+  <div class="big">🚗 Jumeau numérique SUMO</div>
+  <div class="muted" id="netname"></div>
+  <div style="margin-top:6px">Axe A <span id="la_r" class="lamp"></span><span id="la_y" class="lamp"></span><span id="la_g" class="lamp"></span>
+    &nbsp; Axe B <span id="lb_r" class="lamp"></span><span id="lb_y" class="lamp"></span><span id="lb_g" class="lamp"></span></div>
+  <div id="ctrl" style="margin-top:4px"></div>
+  <div id="why" class="muted"></div>
+  <div id="kpi" style="margin-top:4px"></div>
+</div>
+<div id="wait" class="panel">En attente de la simulation…<br><span class="muted">Cliquez sur ▶️ Démarrer : les véhicules de SUMO apparaîtront ici en direct, sur la géométrie du carrefour OpenStreetMap.</span></div>
+<div id="vidwrap"><video id="vid" muted playsinline loop></video><div id="vidlabel">📹 Caméra (vidéo réelle) — source de la demande</div></div>
+<div id="controls" class="panel">
+  <select id="vmode"><option value="split">📹 vidéo à côté</option><option value="off">📹 masquer la vidéo</option></select>
+  <select id="cam"><option value="drone">vue drone</option><option value="dessus">vue de dessus</option><option value="rue">vue piéton</option></select>
+</div>
+<script id="data" type="application/json">__DATA__</script>
+<script id="vidsrc" type="text/plain">__VIDEO__</script>
+<script type="module">
+import * as THREE from "three";
+const { OrbitControls } = await import(window.__ORBIT_URL);
+const $ = id => document.getElementById(id);
+const DATA = JSON.parse($("data").textContent), G = DATA.geo;
+const P = (x, y, h = 0) => new THREE.Vector3(x, h, -y);           // coordonnées SUMO (m) recentrées sur le feu
+
+const canvas = $("c");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+renderer.shadowMap.enabled = true; renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xbcd6ee); scene.fog = new THREE.Fog(0xbcd6ee, 150, 380);
+const camera = new THREE.PerspectiveCamera(50, 1, 0.3, 900);
+const controls = new OrbitControls(camera, canvas); controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.49;
+scene.add(new THREE.HemisphereLight(0xeaf4ff, 0x5a5348, 0.95));
+const sun = new THREE.DirectionalLight(0xfff3e0, 1.4); sun.position.set(-60, 90, 40); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -120, right: 120, top: 120, bottom: -120, far: 300 }); scene.add(sun);
+
+// ---------- géométrie réelle du carrefour (OpenStreetMap -> SUMO) ----------
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshLambertMaterial({ color: 0x9a958c }));
+ground.rotation.x = -Math.PI / 2; ground.position.y = -0.05; ground.receiveShadow = true; scene.add(ground);
+const asphalt = new THREE.MeshLambertMaterial({ color: 0x3b3e41 }), white = new THREE.MeshBasicMaterial({ color: 0xe8e8e8 });
+for (const ln of G.lanes) {
+  for (let i = 1; i < ln.s.length; i++) {
+    const [x1, y1] = ln.s[i - 1], [x2, y2] = ln.s[i], L = Math.hypot(x2 - x1, y2 - y1);
+    if (L < 0.05) continue;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(ln.w + 0.05, 0.04, L + 0.4), asphalt);
+    m.position.copy(P((x1 + x2) / 2, (y1 + y2) / 2, 0)); m.rotation.y = Math.atan2(x2 - x1, -(y2 - y1)); m.receiveShadow = true; scene.add(m);
+    if (L > 4 && i % 1 === 0) {                                               // pointillés de voie
+      for (let d = 1.5; d < L - 1.5; d += 6) {
+        const u = d / L, k = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.01, 2.5), white);
+        const nx = -(y2 - y1) / L * ln.w / 2, ny = (x2 - x1) / L * ln.w / 2;
+        k.position.copy(P(x1 + (x2 - x1) * u + nx, y1 + (y2 - y1) * u + ny, 0.03)); k.rotation.y = m.rotation.y; scene.add(k);
+      }
+    }
+  }
+}
+for (const poly of G.junctions) {
+  const sh = new THREE.Shape(poly.map(([x, y]) => new THREE.Vector2(x, y)));
+  const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), asphalt); m.rotation.x = -Math.PI / 2; m.position.y = 0.025; scene.add(m);
+}
+// immeubles stylisés loin des voies (décor)
+function farFromLanes(x, y, d) {
+  for (const ln of G.lanes) for (const [px, py] of ln.s) if ((px - x) ** 2 + (py - y) ** 2 < d * d) return false;
+  return true;
+}
+const wallCols = [0xc9b79c, 0xa9a39a, 0x8d6e63, 0xb0bec5, 0xd7ccc8, 0x9e9e9e];
+let bseed = 3; const br = () => ((bseed = (bseed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+for (let i = 0; i < 160; i++) {
+  const x = (br() - 0.5) * 320, y = (br() - 0.5) * 320, w = 8 + br() * 10, d = 8 + br() * 10, h = 4 + br() * 12;
+  if (Math.hypot(x, y) < 35 || !farFromLanes(x, y, Math.max(w, d) / 2 + 9)) continue;
+  const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: wallCols[i % wallCols.length] }));
+  b.position.copy(P(x, y, h / 2)); b.castShadow = true; b.receiveShadow = true; scene.add(b);
+}
+
+// ---------- modèles 3D (procéduraux, légers) ----------
+const mats = {};
+const M = (c, opt = {}) => (mats[c + JSON.stringify(opt)] ??= new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0.15, ...opt }));
+const glass = M(0x1d2a36, { roughness: 0.15, metalness: 0.6 });
+const tire = M(0x151515, { roughness: 0.9, metalness: 0 });
+const lightW = M(0xfff6d8, { emissive: 0xfff2c0, emissiveIntensity: 0.6 });
+const lightR = M(0xb01010, { emissive: 0x700000, emissiveIntensity: 0.5 });
+const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; return o; };
+const wheelGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 14); wheelGeo.rotateZ(Math.PI / 2);
+function wheels(g, L, Wd, r = 0.34, ax = 0.32) {
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const w = new THREE.Mesh(wheelGeo, tire); w.scale.setScalar(r / 0.34);
+    w.position.set(sx * (Wd / 2 - 0.05), r, sz * (L / 2 - L * ax * 0.5 - 0.35)); g.add(w);
+  }
+}
+const CAR_COLORS = [0xd9d9d9, 0x1f1f1f, 0x8a8f96, 0xb3202a, 0x234f9e, 0xf2f2f2, 0x5b6b3b, 0xc9a227, 0x6d2f8f, 0x2e7d74];
+const pick = (arr, id) => arr[Math.abs(id * 2654435761 % arr.length)];
+// Chaque modèle regarde vers -z (avant) ; longueur selon z.
+function car(id) {
+  const g = new THREE.Group(), c = M(pick(CAR_COLORS, id));
+  g.add(box(1.8, 0.62, 4.4, c, 0, 0.62, 0));
+  g.add(box(1.62, 0.55, 2.3, c, 0, 1.18, 0.25));
+  g.add(box(1.64, 0.42, 2.0, glass, 0, 1.2, 0.25));
+  g.add(box(0.36, 0.14, 0.05, lightW, -0.6, 0.72, -2.21), box(0.36, 0.14, 0.05, lightW, 0.6, 0.72, -2.21));
+  g.add(box(0.36, 0.14, 0.05, lightR, -0.6, 0.72, 2.21), box(0.36, 0.14, 0.05, lightR, 0.6, 0.72, 2.21));
+  wheels(g, 4.4, 1.8); return g;
+}
+function taxi(id) {
+  const g = car(id); g.children[0].material = g.children[1].material = M(0xf2b705);
+  g.add(box(0.6, 0.18, 0.3, M(0xfafafa, { emissive: 0xffffff, emissiveIntensity: 0.3 }), 0, 1.55, 0.3)); return g;
+}
+function bus(id) {
+  const g = new THREE.Group(), c = M(pick([0x1f5fae, 0xe8e8e8, 0xd6402e], id));
+  g.add(box(2.55, 2.7, 11.5, c, 0, 1.65, 0));
+  g.add(box(2.58, 0.9, 10.6, glass, 0, 2.15, 0.2));
+  g.add(box(2.3, 1.1, 0.06, glass, 0, 2.1, -5.76));
+  g.add(box(0.4, 0.2, 0.05, lightW, -0.9, 0.8, -5.77), box(0.4, 0.2, 0.05, lightW, 0.9, 0.8, -5.77));
+  wheels(g, 11.5, 2.55, 0.5, 0.25); return g;
+}
+function truck(id) {
+  const g = new THREE.Group(), cab = M(pick([0xc0392b, 0x2c3e50, 0xf0f0f0, 0x27ae60], id));
+  g.add(box(2.45, 2.3, 2.2, cab, 0, 1.55, -2.9));
+  g.add(box(2.3, 0.8, 0.06, glass, 0, 2.05, -4.01));
+  g.add(box(2.5, 2.9, 5.6, M(0xe6e6e6), 0, 1.95, 1.1));
+  g.add(box(2.2, 0.35, 7.8, M(0x333333), 0, 0.55, -0.1));
+  g.add(box(0.4, 0.2, 0.05, lightW, -0.85, 1.0, -4.02), box(0.4, 0.2, 0.05, lightW, 0.85, 1.0, -4.02));
+  wheels(g, 7.8, 2.45, 0.5, 0.3); return g;
+}
+function person(id, rider = false) {
+  const g = new THREE.Group();
+  const skin = M(pick([0xf1c27d, 0xe0ac69, 0x8d5524, 0xc68642, 0xffdbac], id), { metalness: 0 });
+  const shirt = M(pick([0x2e86de, 0xe74c3c, 0x27ae60, 0xf39c12, 0x8e44ad, 0x34495e, 0xecf0f1, 0x16a085], id + 3), { metalness: 0 });
+  const pants = M(pick([0x2c3e50, 0x1b1b1b, 0x34495e, 0x5d4037, 0x3b5998], id + 7), { metalness: 0 });
+  const legL = new THREE.Group(), legR = new THREE.Group();
+  legL.add(box(0.14, 0.82, 0.16, pants, 0, -0.41, 0)); legR.add(box(0.14, 0.82, 0.16, pants, 0, -0.41, 0));
+  legL.position.set(-0.11, 0.86, 0); legR.position.set(0.11, 0.86, 0);
+  const armL = new THREE.Group(), armR = new THREE.Group();
+  armL.add(box(0.11, 0.62, 0.12, shirt, 0, -0.31, 0)); armR.add(box(0.11, 0.62, 0.12, shirt, 0, -0.31, 0));
+  armL.position.set(-0.31, 1.46, 0); armR.position.set(0.31, 1.46, 0);
+  const torso = box(0.46, 0.64, 0.26, shirt, 0, 1.18, 0);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 10), skin); head.position.y = 1.66; head.castShadow = true;
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.145, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), M(0x2b1d14, { metalness: 0 }));
+  hair.position.y = 1.68;
+  g.add(legL, legR, armL, armR, torso, head, hair);
+  g.userData.limbs = { legL, legR, armL, armR };
+  if (rider) { legL.rotation.x = legR.rotation.x = -1.2; }
+  return g;
+}
+function moto(id) {
+  const g = new THREE.Group();
+  g.add(box(0.35, 0.45, 1.6, M(pick([0x111111, 0xc0392b, 0x2471a3], id)), 0, 0.65, 0));
+  for (const z of [-0.7, 0.7]) { const w = new THREE.Mesh(wheelGeo, tire); w.scale.set(0.6, 1, 1); w.position.set(0, 0.34, z); g.add(w); }
+  const p = person(id, true); p.position.set(0, 0.2, 0.15); g.add(p); return g;
+}
+function bike(id) {
+  const g = new THREE.Group();
+  g.add(box(0.06, 0.06, 1.0, M(0x333333), 0, 0.6, 0));
+  for (const z of [-0.5, 0.5]) { const w = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.035, 6, 18), tire); w.rotation.y = Math.PI / 2; w.position.set(0, 0.34, z); g.add(w); }
+  const p = person(id, true); p.position.set(0, 0.05, 0.1); g.add(p); return g;
+}
+const MAKERS = { voiture: car, taxi, bus, camion: truck, moto, velo: bike, pieton: person };
+const TYPE_COLORS = { voiture: "#5dade2", taxi: "#f4d03f", bus: "#e67e22", camion: "#c0392b", moto: "#af7ac5", velo: "#58d68d", pieton: "#f7dc6f" };
+const TYPE_FR = { voiture: "voitures", taxi: "taxis", bus: "bus", camion: "camions", moto: "motos", velo: "vélos", pieton: "piétons" };
+
+
+
+
+// ---------- feux de chaque approche ----------
+const lampMats = { red: [0x3a0d0d, 0xff2b2b], yellow: [0x3a300d, 0xffc21a], green: [0x0d3a17, 0x1bff5a] };
+const heads = G.lights.map(L => {
+  const g = new THREE.Group();
+  g.add(box(0.16, 3.4, 0.16, M(0x2d3436), 0, 1.7, 0));
+  g.add(box(0.46, 1.25, 0.4, M(0x1e2326), 0, 3.8, 0));
+  const lamps = {};
+  ["red", "yellow", "green"].forEach((c, i) => {
+    const m = new THREE.MeshStandardMaterial({ color: lampMats[c][0], emissive: 0x000000 });
+    const s = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 8), m); s.position.set(0, 4.18 - i * 0.38, 0.22); g.add(s); lamps[c] = m;
+  });
+  g.position.copy(P(L.x, L.y, 0)); g.rotation.y = -THREE.MathUtils.degToRad(L.angle) + Math.PI;
+  scene.add(g); return { L, lamps };
+});
+
+// ---------- véhicules SUMO, interpolés entre deux états ----------
+const pool = new Map(), live = new Map();
+function meshFor(id, kind) {
+  let a = live.get(id);
+  if (a && a.kind === kind) return a;
+  const arr = pool.get(kind) || []; pool.set(kind, arr);
+  let hash = 0; for (const ch of id) hash = (hash * 31 + ch.charCodeAt(0)) & 0xffff;
+  const m = arr.pop() || (() => { const g = (MAKERS[kind] || car)(hash); g.traverse(c => { if (c.isMesh) c.castShadow = true; }); scene.add(g); return g; })();
+  m.visible = true; a = { m, kind, from: null, to: null }; live.set(id, a); return a;
+}
+let prevT = null, curT = null, recvAt = 0, stepDur = 1000, lastState = null;
+function applyState(st) {
+  if (curT !== null && st.t === curT) return;
+  const now = performance.now();
+  if (curT !== null && st.t > curT) stepDur = Math.min(3000, Math.max(150, (now - recvAt) / Math.max(1, st.t - curT)));
+  prevT = curT; curT = st.t; recvAt = now; lastState = st;
+  const seen = new Set();
+  for (const [id, x, y, ang, kind] of st.v) {
+    const a = meshFor(id, kind); seen.add(id);
+    a.from = a.to ? { ...a.to } : { x, y, ang }; a.to = { x, y, ang };
+  }
+  for (const [id, a] of live) if (!seen.has(id)) { a.m.visible = false; pool.get(a.kind).push(a.m); live.delete(id); }
+  $("wait").style.display = "none";
+  hud(st);
+}
+function lerpAng(a, b, u) { let d = ((b - a + 540) % 360) - 180; return a + d * u; }
+function drawVehicles() {
+  const u = Math.min(1, (performance.now() - recvAt) / stepDur);
+  for (const a of live.values()) {
+    if (!a.to) continue;
+    const f = a.from || a.to, x = f.x + (a.to.x - f.x) * u, y = f.y + (a.to.y - f.y) * u, ang = lerpAng(f.ang, a.to.ang, u);
+    a.m.position.copy(P(x, y)); a.m.rotation.y = -THREE.MathUtils.degToRad(ang);
+  }
+}
+const CTRL = { ai: "🧠 IA (apprise dans SUMO)", adaptive: "🤖 adaptatif", fixed: "⏱️ temps fixe" };
+function setLamp(prefix, state) {
+  for (const c of ["r", "y", "g"]) $(prefix + c).style.background = "#333";
+  const map = { red: "#ff3030", yellow: "#ffc21a", green: "#1bff5a" };
+  if (state) $(prefix + state[0]).style.background = map[state];
+}
+function hud(st) {
+  setLamp("la_", st.sig_a); setLamp("lb_", st.sig_b);
+  $("ctrl").innerHTML = `Feux : <b>${CTRL[st.controller] || st.controller}</b> · t = ${Math.round(st.t)} s`;
+  $("why").textContent = "Décision : " + st.reason;
+  $("kpi").innerHTML = `🚗 ${st.v.length} véhicules · file A ${st.queue_a} · file B ${st.queue_b} · 🚶 caméra ${st.pietons}`;
+  for (const h of heads) {
+    const s = h.L.axis === "A" ? st.sig_a : st.sig_b;
+    for (const c of ["red", "yellow", "green"]) {
+      const on = c === s; h.lamps[c].color.setHex(on ? lampMats[c][1] : lampMats[c][0]);
+      h.lamps[c].emissive.setHex(on ? lampMats[c][1] : 0x000000); h.lamps[c].emissiveIntensity = on ? 1.2 : 0;
+    }
+  }
+  syncVideo(st.t);
+}
+$("netname").textContent = `Carrefour OSM : ${G.net} · feu ${G.tls} · A = ${G.labels.A || "?"} · B = ${G.labels.B || "?"}`;
+
+// ---------- lecture de l'état publié par la simulation (static/jumeau.json) ----------
+let stateUrl; try { stateUrl = new URL("/app/static/jumeau.json", window.parent.location.href).href; } catch (e) { stateUrl = "/app/static/jumeau.json"; }
+let busy = false;
+async function poll() {
+  if (busy) return; busy = true;
+  try { const r = await fetch(stateUrl + "?_=" + Date.now(), { cache: "no-store" }); if (r.ok) applyState(await r.json()); } catch (e) {}
+  busy = false;
+}
+setInterval(poll, 250);
+
+// ---------- vraie vidéo (la caméra qui a fourni la demande), calée sur le temps SUMO ----------
+const vid = $("vid"); let hasVideo = false;
+try {
+  const b64 = $("vidsrc").textContent.trim();
+  if (b64) { const bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    vid.src = URL.createObjectURL(new Blob([u8], { type: DATA.video_mime || "video/mp4" })); hasVideo = true; }
+} catch (e) {}
+function setVMode(m) { document.body.classList.toggle("split", hasVideo && m === "split"); }
+if (!hasVideo) $("vmode").style.display = "none";
+$("vmode").onchange = e => setVMode(e.target.value); setVMode("split");
+function syncVideo(t) {
+  if (!hasVideo || !vid.duration) return;
+  const target = t % vid.duration;
+  if (Math.abs(vid.currentTime - target) > 1.0) vid.currentTime = target;
+  if (vid.paused) vid.play().catch(() => {});
+}
+
+// ---------- caméras ----------
+function setCam(k) {
+  if (k === "dessus") camera.position.set(0, 160, 0.01);
+  else if (k === "rue") camera.position.set(G.lights[0] ? G.lights[0].x + 3 : 10, 1.7, G.lights[0] ? -G.lights[0].y + 3 : 10);
+  else camera.position.set(-55, 85, 65);
+  controls.target.set(0, 0, 0); controls.update();
+}
+setCam("drone"); $("cam").onchange = e => setCam(e.target.value);
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== Math.floor(w * renderer.getPixelRatio()) || canvas.height !== Math.floor(h * renderer.getPixelRatio())) {
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+}
+(function frame() { drawVehicles(); resize(); controls.update(); renderer.render(scene, camera); requestAnimationFrame(frame); })();
+</script>
+</body>
+</html>

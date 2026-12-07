@@ -102,4 +102,4 @@ def make_detector(kind: str = "auto", **kw):
     """kind : 'yolo' | 'mouvement' | 'auto' (YOLO si installé, sinon mouvement)."""
     if kind == "yolo" or (kind == "auto" and yolo_available()):
         return YoloDetector(**kw)
-    return MotionDetector()
+    return MotionDetector()   # (conf / imgsz ne concernent que YOLO)

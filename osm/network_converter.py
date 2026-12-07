@@ -74,7 +74,11 @@ def candidate_junctions(net_file: Path, lat: float, lon: float, k: int = 6, max_
     for j in cands:
         j.distance_m = ((j.x - px) ** 2 + (j.y - py) ** 2) ** 0.5
     near = [j for j in cands if j.distance_m <= max_dist_m] or sorted(cands, key=lambda j: j.distance_m)[:k]
-    return sorted(near, key=lambda j: (j.in_roundabout, j.distance_m))[:k]
+    # Priorité : vrais carrefours à feux avec 4 approches ou plus (4 poteaux), puis les autres.
+    def _key(j):
+        four_tls = j.n_incoming >= 4 and "traffic_light" in j.type
+        return (j.in_roundabout, not four_tls, j.distance_m)
+    return sorted(near, key=_key)[:k]
 
 
 def nearest_junction(net_file: Path, lat: float, lon: float, min_incoming: int = 3) -> JunctionInfo:

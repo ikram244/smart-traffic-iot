@@ -48,7 +48,7 @@ class VideoAnalyzer:
                  on_record: Callable[[dict], None] | None = None,
                  out_dir: Path | None = None, save_images: bool = True, save_video: bool = True,
                  realtime: bool = False, show: bool = False, max_seconds: float | None = None,
-                 loop: bool = False, stop_flag=None):
+                 loop: bool = False, stop_flag=None, yolo_conf: float = 0.3, yolo_imgsz: int = 960):
         import cv2
         self.cv2 = cv2
         self.video = Path(video)
@@ -65,7 +65,7 @@ class VideoAnalyzer:
         self.work_w = min(work_width, self.src_w)
         self.work_h = int(self.src_h * self.work_w / self.src_w)
         self.zones = zones.scaled(self.work_w, self.work_h)
-        self.detector = make_detector(detector)
+        self.detector = make_detector(detector, conf=yolo_conf, imgsz=yolo_imgsz)
         self.detector_name = self.detector.name
         self.stride = max(1, round(self.src_fps / analysis_fps))
         self.analysis_fps = self.src_fps / self.stride

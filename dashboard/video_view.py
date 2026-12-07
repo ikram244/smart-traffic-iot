@@ -71,30 +71,30 @@ def render_video_tab() -> None:
     with c2:
         dur = info["frames"] / info["fps"] if info["fps"] else 0
         st.markdown(f"**{info['w']}×{info['h']}**, {info['fps']:.0f} images/s, **{dur:.0f} s**")
-        if found:
-            st.success(f"Zones : `{zp.name}`")
-        else:
-            st.warning("Zones par défaut (génériques). Dessinez les vôtres :")
-        st.code(f"python scripts\\calibrer_zones.py videos\\{name}", language="bash")
+        st.markdown(("🟢 Zones de comptage : " + zp.name) if found else "🟠 Zones par défaut (génériques)")
         yolo = yolo_available()
-        st.markdown("**Détecteur**")
-        st.caption("YOLO : intelligence artificielle, voit voitures, bus, camions, piétons, même à l'arrêt. "
-                   "Mouvement : OpenCV seul, ne voit que ce qui bouge (pas de piétons ni de files).")
-        det = st.radio("Détecteur", ["auto", "yolo", "mouvement"], horizontal=True, label_visibility="collapsed",
-                       format_func={"auto": "Automatique", "yolo": "YOLO", "mouvement": "Mouvement"}.get,
-                       index=0)
+        det = st.radio("Détecteur", ["auto", "yolo", "mouvement"], horizontal=True,
+                       format_func={"auto": "Automatique", "yolo": "🧠 YOLO", "mouvement": "Mouvement"}.get, index=0,
+                       help="YOLO : IA qui voit voitures, bus, camions, piétons, même à l'arrêt. "
+                            "Mouvement : OpenCV seul, ne voit que ce qui bouge.")
         if not yolo:
-            st.info("YOLO n'est pas installé : `pip install ultralytics` (ou relancez 1_installer.bat). "
-                    "En attendant, le détecteur « mouvement » est utilisé.")
+            st.caption("YOLO non installé ici : détecteur « mouvement » utilisé (`pip install ultralytics`).")
             if det == "yolo":
                 det = "mouvement"
+        with st.expander("✏️ Dessiner mes propres zones"):
+            st.code(f"python scripts\\calibrer_zones.py videos\\{name}", language="bash")
+        sens = st.select_slider("Sensibilité YOLO", ["normale", "élevée", "très élevée"], value="normale",
+                                help="Vue de drone (de dessus) : YOLO voit moins bien les objets. Augmentez la "
+                                     "sensibilité et cochez « petits objets » si l'analyse trouve 0 véhicule.")
+        small = st.checkbox("Petits objets (vue de drone, plus lent)", value=False)
         fps = st.select_slider("Images analysées par seconde", [2, 5, 10, 15], value=10,
                                help="Plus = plus précis mais plus lent (YOLO sur processeur : ~10 suffit).")
         if st.button("🔍 Analyser la vidéo", type="primary", use_container_width=True):
             bar = st.progress(0.0, text="Analyse en cours…")
             try:
-                an = VideoAnalyzer(video, detector=det, analysis_fps=fps,
-                                   save_video=True, save_images=True)
+                an = VideoAnalyzer(video, detector=det, analysis_fps=fps, save_video=True, save_images=True,
+                                   yolo_conf={"normale": 0.3, "élevée": 0.15, "très élevée": 0.07}[sens],
+                                   yolo_imgsz=1280 if small else 960)
                 summary = an.run(lambda p: bar.progress(p, text=f"Analyse en cours… {int(p * 100)} %"))
                 bar.progress(1.0, text=f"Terminé en {summary['temps_calcul_s']} s ({summary['detecteur']})")
                 st.cache_data.clear()
@@ -108,24 +108,21 @@ def render_video_tab() -> None:
     ss["video_csv"] = str(csv)
     out = output_dir_for(video)
     summary = json.loads((out / "resume.json").read_text(encoding="utf-8")) if (out / "resume.json").exists() else {}
-    st.divider()
-    st.markdown(f"### Résultats de l'analyse — détecteur : {summary.get('detecteur', '?')}")
-    m = st.columns(6)
-    m[0].metric("Arrivées axe A", summary.get("arrivees_A", "—"), help="véhicules distincts entrés dans les zones A")
-    m[1].metric("Arrivées axe B", summary.get("arrivees_B", "—"))
-    m[2].metric("Débit A", f"{summary.get('debit_A_veh_h', 0)} véh/h")
-    m[3].metric("Débit B", f"{summary.get('debit_B_veh_h', 0)} véh/h")
-    m[4].metric("File max A / B", f"{summary.get('file_max_A', 0)} / {summary.get('file_max_B', 0)}")
-    m[5].metric("Piétons max", summary.get("pietons_max", 0))
+    st.markdown(f"#### Ce que la caméra a vu — {summary.get('detecteur', '?')}")
+    m = st.columns(4)
+    m[0].metric("Véhicules axe A", summary.get("arrivees_A", "—"), f"{summary.get('debit_A_veh_h', 0)} véh/h",
+                delta_color="off")
+    m[1].metric("Véhicules axe B", summary.get("arrivees_B", "—"), f"{summary.get('debit_B_veh_h', 0)} véh/h",
+                delta_color="off")
+    m[2].metric("File max A / B", f"{summary.get('file_max_A', 0)} / {summary.get('file_max_B', 0)}")
+    m[3].metric("Piétons max", summary.get("pietons_max", 0))
     df = pd.DataFrame(load_counts(csv)).set_index("t")
-    g1, g2 = st.columns(2)
-    g1.caption("Véhicules présents dans les approches (caméra)")
-    g1.line_chart(df[["a_presents", "b_presents"]], height=220)
-    g2.caption("Véhicules à l'arrêt (file d'attente) et piétons (caméra)")
-    g2.line_chart(df[["a_arret", "b_arret", "pietons"]], height=220)
+    st.caption("Véhicules à l'arrêt (files) et piétons, seconde par seconde")
+    st.line_chart(df[["a_arret", "b_arret", "pietons"]].rename(
+        columns={"a_arret": "file A", "b_arret": "file B", "pietons": "piétons"}), height=220)
     imgs = sorted((out / "images").glob("t*.jpg"))
     if imgs:
-        i = st.slider("Parcourir la vidéo annotée (seconde)", 0, len(imgs) - 1, min(len(imgs) - 1, len(imgs) // 3))
+        i = st.slider("🎞️ Parcourir la vidéo annotée (seconde)", 0, len(imgs) - 1, min(len(imgs) - 1, len(imgs) // 3))
         st.image(str(imgs[i]), use_container_width=True)
     if (out / "annotee.mp4").exists():
         st.caption(f"Vidéo annotée complète : `{out / 'annotee.mp4'}` (à ouvrir avec VLC ou le lecteur Windows).")

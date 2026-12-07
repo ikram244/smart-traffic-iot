@@ -1,0 +1,90 @@
+{
+  "frame_size": [
+    1280,
+    720
+  ],
+  "note": "4 coins d'un rectangle du sol (la rue verticale entre les deux passages piétons), en mètres. x = vers la droite (est), y = vers le haut de l'image (nord).",
+  "image_points": [
+    [
+      410,
+      232
+    ],
+    [
+      960,
+      232
+    ],
+    [
+      1300,
+      655
+    ],
+    [
+      262,
+      655
+    ]
+  ],
+  "ground_points": [
+    [
+      0,
+      24
+    ],
+    [
+      12,
+      24
+    ],
+    [
+      12,
+      0
+    ],
+    [
+      0,
+      0
+    ]
+  ],
+  "extent": [
+    -24,
+    36,
+    -8,
+    58
+  ],
+  "center": [
+    6,
+    12
+  ],
+  "lights": [
+    {
+      "axis": "B",
+      "x": -1.5,
+      "y": 25.5,
+      "angle": 180
+    },
+    {
+      "axis": "B",
+      "x": 13.5,
+      "y": -1.5,
+      "angle": 0
+    },
+    {
+      "axis": "A",
+      "x": -1.5,
+      "y": -1.5,
+      "angle": 90
+    },
+    {
+      "axis": "A",
+      "x": 13.5,
+      "y": 25.5,
+      "angle": 270
+    }
+  ],
+  "roads": {
+    "ns": [
+      0,
+      12
+    ],
+    "eo": [
+      0,
+      24
+    ],
+    "note": "rue nord-sud entre x=0 et 12 m ; avenue est-ouest entre y=0 et 24 m"
+  }
+}

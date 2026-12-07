@@ -1,0 +1,64 @@
+{
+  "methode": "recherche de politique par entropie croisée (CEM) dans le jumeau SUMO",
+  "parametres": {
+    "min_green": 8.0,
+    "max_green": 40.0,
+    "switch_ratio": 1.5,
+    "queue_weight": 1.0,
+    "count_weight": 0.3,
+    "wait_weight": 0.1,
+    "ped_threshold": 3,
+    "ped_cooldown": 60.0
+  },
+  "reglage_manuel": {
+    "min_green": 8.0,
+    "max_green": 40.0,
+    "switch_ratio": 1.5,
+    "queue_weight": 1.0,
+    "count_weight": 0.3,
+    "wait_weight": 0.1,
+    "ped_threshold": 3,
+    "ped_cooldown": 60.0
+  },
+  "courbe_apprentissage": [
+    7.085,
+    7.013,
+    6.945,
+    6.819,
+    6.846,
+    6.846
+  ],
+  "comparaison": {
+    "fixed": {
+      "cout": 7.7,
+      "vehicules": 57.5,
+      "attente_moy_s": 15.55,
+      "file_moy": 2.13,
+      "pietons_attente": 11.13,
+      "changements": 14
+    },
+    "adaptive": {
+      "cout": 6.78,
+      "vehicules": 58,
+      "attente_moy_s": 18.45,
+      "file_moy": 2.54,
+      "pietons_attente": 11.12,
+      "changements": 23
+    },
+    "ai": {
+      "cout": 6.78,
+      "vehicules": 58,
+      "attente_moy_s": 18.45,
+      "file_moy": 2.54,
+      "pietons_attente": 11.12,
+      "changements": 23
+    }
+  },
+  "reseau": "C:\\Users\\Huawei\\Desktop\\smart-traffic-two-directions_COMPLET\\smart-traffic-two-directions\\sumo_networks\\osm_40p75829_m73p96291_r250\\map.net.xml",
+  "feu": "42432871",
+  "demande": "vidéo",
+  "duree_simulee_s": 420,
+  "temps_calcul_s": 262,
+  "date": "2026-12-07 04:39",
+  "note": "aucune amélioration fiable trouvée : l'IA garde le réglage manuel"
+}

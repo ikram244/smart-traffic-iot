@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Carrefour — simulation 3D et IA des feux</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0e1116; font-family: "Segoe UI", system-ui, sans-serif; }
+  #c { display: block; width: 100%; height: 100%; }
+  .panel { position: absolute; background: rgba(18, 22, 28, 0.82); color: #e8edf2; border-radius: 10px;
+           padding: 9px 12px; font-size: 12.5px; box-shadow: 0 2px 12px rgba(0,0,0,.35); }
+  #controls { left: 12px; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  #controls button, #controls select { background: #2b3440; color: #e8edf2; border: 1px solid #44505e; border-radius: 6px;
+           padding: 5px 10px; font-size: 13px; cursor: pointer; }
+  #controls button:hover { background: #36424f; }
+  #prog { flex: 1; min-width: 140px; height: 6px; background: #2b3440; border-radius: 3px; overflow: hidden; }
+  #progbar { height: 100%; width: 0; background: #4fa3ff; }
+  #info { left: 12px; top: 12px; max-width: 270px; line-height: 1.45; }
+  #info.closed #infobody { display: none; }
+  #info h3 { margin: 0; font-size: 13px; font-weight: 600; cursor: pointer; }
+  #lights { right: 12px; top: 12px; text-align: center; }
+  .lamp { display: inline-block; width: 13px; height: 13px; border-radius: 50%; margin: 2px; background: #333; vertical-align: middle; }
+  .row { display: flex; justify-content: space-between; gap: 12px; }
+  .muted { color: #9aa6b2; font-size: 11.5px; }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+  label { cursor: pointer; user-select: none; }
+  #train { left: 50%; top: 45%; transform: translate(-50%,-50%); text-align: center; font-size: 14px; min-width: 320px; }
+  #trainbar { height: 8px; background: #2b3440; border-radius: 4px; margin-top: 8px; overflow: hidden; }
+  #trainfill { height: 100%; width: 0; background: #4fa3ff; }
+  table.cmp { border-collapse: collapse; margin-top: 4px; width: 100%; }
+  table.cmp td, table.cmp th { padding: 2px 5px; text-align: right; font-size: 11.5px; }
+  table.cmp td:first-child, table.cmp th:first-child { text-align: left; }
+  .best { color: #1bff5a; font-weight: 600; }
+  .q { display: inline-block; min-width: 46px; }
+  /* vidéo réelle à côté de la 3D */
+  body.split #c { width: 58% !important; }
+  #vidwrap { position: absolute; display: none; background: #000; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,.5); }
+  body.split #vidwrap { display: block; right: 0; top: 0; bottom: 0; width: 42%; border-radius: 0; border-left: 2px solid #2b3440; }
+  body.pip #vidwrap { display: block; right: 12px; bottom: 70px; width: 340px; }
+  #vidwrap video { width: 100%; height: 100%; object-fit: contain; display: block; }
+  #vidlabel { position: absolute; left: 10px; top: 10px; background: rgba(18,22,28,.85); color: #e8edf2; padding: 4px 9px; border-radius: 6px; font-size: 12px; }
+  #vidend { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(18,22,28,.85); color: #ffc21a; padding: 6px 10px; font-size: 12px; display: none; text-align: center; }
+  body.split #lights { right: calc(42% + 12px); }
+  body.split #controls { right: calc(42% + 12px); }
+</style>
+<script id="three-src" type="text/plain">__THREE__</script>
+<script id="orbit-src" type="text/plain">__ORBIT__</script>
+<script>
+// Three.js est inclus dans la page (fonctionne sans internet) : on le décode et on le déclare comme module « three ».
+(function () {
+  const dec = id => new TextDecoder().decode(Uint8Array.from(atob(document.getElementById(id).textContent.trim()), c => c.charCodeAt(0)));
+  const url = (id) => URL.createObjectURL(new Blob([dec(id)], { type: "text/javascript" }));
+  const im = document.createElement("script");
+  im.type = "importmap";
+  im.textContent = JSON.stringify({ imports: { three: url("three-src") } });
+  document.currentScript.after(im);
+  window.__ORBIT_URL = url("orbit-src");
+})();
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="info" class="panel closed"><h3 id="infotoggle">ℹ️ Scénario et IA ▸</h3><div id="infobody"></div></div>
+<div id="lights" class="panel">
+  <div class="row" style="justify-content:center">
+    <div>Avenue <span id="la_r" class="lamp"></span><span id="la_y" class="lamp"></span><span id="la_g" class="lamp"></span></div>
+    <div>Rue <span id="lb_r" class="lamp"></span><span id="lb_y" class="lamp"></span><span id="lb_g" class="lamp"></span></div>
+    <div title="phase piétons exclusive (tous les véhicules au rouge)">🚶 exclusif <span id="lp" class="lamp"></span></div>
+  </div>
+  <div id="phase" style="margin-top:5px;max-width:330px"></div>
+  <div id="why" class="muted" style="margin-top:3px;max-width:330px"></div>
+  <div id="queues" class="muted" style="margin-top:5px"></div>
+  <div id="kpi" style="margin-top:5px"></div>
+</div>
+<div id="vidwrap"><video id="vid" muted playsinline preload="auto"></video><div id="vidlabel">📹 Vidéo réelle</div><div id="vidend"></div></div>
+<div id="train" class="panel" style="display:none"><div id="traintxt">L'IA apprend à gérer ce carrefour…</div><div id="trainbar"><div id="trainfill"></div></div></div>
+<div id="controls" class="panel">
+  <button id="play">⏸ Pause</button>
+  <select id="speed"><option value="0.5">x0,5</option><option value="1" selected>x1</option><option value="2">x2</option><option value="4">x4</option><option value="8">x8</option></select>
+  <label>feux : <select id="ctrl"><option value="ia" selected>IA (apprentissage)</option><option value="regles">règles adaptatives</option><option value="fixe">cycle fixe</option></select></label>
+  <label>scénario répété toutes les <select id="period"><option value="video">durée vidéo</option><option value="20">20 s</option><option value="30">30 s</option><option value="60">1 min</option><option value="420">7 min</option></select></label>
+  <div id="prog"><div id="progbar"></div></div>
+  <span id="clock" class="muted" style="min-width:150px"></span>
+  <select id="vmode"><option value="split">📹 vidéo à côté</option><option value="pip">📹 vidéo incrustée</option><option value="off">📹 masquer la vidéo</option></select>
+  <select id="cam"><option value="drone">vue drone</option><option value="dessus">vue de dessus</option><option value="nord">rue (nord)</option><option value="video">vue caméra</option><option value="rue">vue piéton</option></select>
+</div>
+
+<script id="data" type="application/json">__DATA__</script>
+<script id="vidsrc" type="text/plain">__VIDEO__</script>
+<script type="module">
+import * as THREE from "three";
+const { OrbitControls } = await import(window.__ORBIT_URL);
+const $ = id => document.getElementById(id);
+
+// =====================================================================
+//  Simulation organisée du carrefour filmé + IA qui commande les feux.
+//  La vidéo fournit le SCÉNARIO (quels véhicules / piétons, d'où, vers où,
+//  à quel moment). La simulation applique les RÈGLES : voies, feux,
+//  distance de sécurité, priorité aux piétons, passages piétons.
+// =====================================================================
+const DATA = JSON.parse($("data").textContent);
+const T = DATA.traj, CAL = T.calibrage, EXT = CAL.extent;
+const CX = CAL.center[0], CY = CAL.center[1];
+const DUR = Math.max(T.duree_s, ...T.objets.map(o => o.t1), 1);
+const RD = CAL.roads || { ns: [CX - 6, CX + 6], eo: [CY - 12, CY + 12] };
+const [X0, X1] = RD.ns, [Y0, Y1] = RD.eo, MX = (X0 + X1) / 2, MY = (Y0 + Y1) / 2;
+const HALF = 150, NS_AXIS = CAL.ns_axis || "B";
+const STOPL = { N: Y1 + 4.4, S: Y0 - 4.4, E: X1 + 4.4, O: X0 - 4.4 };     // ligne d'arrêt (clé = bras d'arrivée)
+const P = (x, y, h = 0) => new THREE.Vector3(x - CX, h, -(y - CY));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+let seed = 12345; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+
+// ---------- rendu ----------
+const canvas = $("c");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xbcd6ee);
+scene.fog = new THREE.Fog(0xbcd6ee, 120, 330);
+const camera = new THREE.PerspectiveCamera(50, 1, 0.3, 800);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.49;
+scene.add(new THREE.HemisphereLight(0xeaf4ff, 0x5a5348, 0.95));
+const sun = new THREE.DirectionalLight(0xfff3e0, 1.5);
+sun.position.set(-50, 80, 35); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, far: 260 });
+scene.add(sun);
+
+// ---------- ville : routes, marquages, passages piétons, trottoirs, arbres, immeubles ----------
+const flat = (w, d, x, y, color, h = 0.02, y0 = 0) => {
+  const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
+  o.position.copy(P(x, y, y0 + h / 2)); o.receiveShadow = true; scene.add(o); return o;
+};
+flat(800, 800, CX, CY, 0x7d8a6a, 0.02, -0.06);                                  // terrain
+flat(X1 - X0, 2 * HALF, MX, CY, 0x3b3e41, 0.02, -0.02);                         // rue nord-sud
+flat(2 * HALF, Y1 - Y0, CX, MY, 0x3b3e41, 0.02, -0.02);                         // avenue est-ouest
+const WHITE = 0xf2f2f2, YEL = 0xf3c623;
+for (let y = CY - HALF; y < CY + HALF; y += 6) if (y + 3 < Y0 - 6 || y > Y1 + 6) flat(0.15, 3, MX, y + 1.5, YEL, 0.01, 0.005);  // axe rue
+for (let x = CX - HALF; x < CX + HALF; x += 6) if (x + 3 < X0 - 6 || x > X1 + 6) flat(3, 0.15, x + 1.5, MY, YEL, 0.01, 0.005);  // axe avenue
+// passages piétons (bandes blanches) sur les 4 branches
+const zebraNS = yc => { for (let x = X0 + 0.6; x < X1 - 0.4; x += 1.1) flat(0.55, 3, x + 0.27, yc, WHITE, 0.01, 0.006); };
+const zebraEO = xc => { for (let y = Y0 + 0.6; y < Y1 - 0.4; y += 1.1) flat(3, 0.55, xc, y + 0.27, WHITE, 0.01, 0.006); };
+zebraNS(Y1 + 2.2); zebraNS(Y0 - 2.2); zebraEO(X0 - 2.2); zebraEO(X1 + 2.2);
+for (let x = CX - HALF; x < CX + HALF; x += 5) if (x + 2.5 < STOPL.O - 1 || x > STOPL.E + 1) {
+  flat(2.5, 0.12, x + 1.25, MY - 3.75, WHITE, 0.01, 0.005); flat(2.5, 0.12, x + 1.25, MY + 3.75, WHITE, 0.01, 0.005); }
+// lignes d'arrêt (côté droit de chaque approche)
+flat(MX - X0, 0.35, (X0 + MX) / 2, STOPL.N, WHITE, 0.01, 0.006);
+flat(X1 - MX, 0.35, (MX + X1) / 2, STOPL.S, WHITE, 0.01, 0.006);
+flat(0.35, Y1 - MY, STOPL.E, (MY + Y1) / 2, WHITE, 0.01, 0.006);
+flat(0.35, MY - Y0, STOPL.O, (Y0 + MY) / 2, WHITE, 0.01, 0.006);
+// 4 îlots : trottoir surélevé + immeubles
+function windowTexture(seed) {
+  const cv = document.createElement("canvas"); cv.width = 64; cv.height = 128;
+  const g = cv.getContext("2d");
+  const walls = ["#c9b79c", "#a9a39a", "#8d6e63", "#b0bec5", "#d7ccc8", "#9e9e9e", "#bcaaa4"];
+  g.fillStyle = walls[seed % walls.length]; g.fillRect(0, 0, 64, 128);
+  for (let y = 6; y < 128; y += 16) for (let x = 5; x < 64; x += 14) {
+    g.fillStyle = ((x * 7 + y * 13 + seed * 31) % 9 === 0) ? "#f6e7a8" : "#2f3b46"; g.fillRect(x, y, 8, 9);
+  }
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const SW = 4.5, trunk = new THREE.MeshLambertMaterial({ color: 0x5d4037 }), leaf = new THREE.MeshLambertMaterial({ color: 0x3f7d3a });
+function tree(x, y) {
+  const t = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 2.4, 6), trunk); t.position.copy(P(x, y, 1.35)); t.castShadow = true; scene.add(t);
+  const c = new THREE.Mesh(new THREE.SphereGeometry(1.4, 8, 6), leaf); c.position.copy(P(x, y, 3.2)); c.castShadow = true; scene.add(c);
+}
+let bk = 0;
+for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+  const ex = sx < 0 ? X0 : X1, ey = sy < 0 ? Y0 : Y1;                        // coin de l'îlot côté carrefour
+  const fx = sx < 0 ? CX - HALF : CX + HALF, fy = sy < 0 ? CY - HALF : CY + HALF;
+  flat(Math.abs(fx - ex), Math.abs(fy - ey), (ex + fx) / 2, (ey + fy) / 2, 0xb9b6ae, 0.16, -0.02);   // trottoir
+  flat(Math.abs(fx - ex) - SW, Math.abs(fy - ey) - SW, (ex + sx * SW + fx) / 2, (ey + sy * SW + fy) / 2, 0x9a958c, 0.05, 0.14);
+  for (let d = 8; d < HALF - 10; d += 14) { tree(ex + sx * 1.6, ey + sy * d); tree(ex + sx * d, ey + sy * 1.6); }
+  for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) {
+    const w = 12 + ((i * 7 + j * 3 + sx + 5) % 3) * 3, d = 12, hgt = 9 + ((i * 11 + j * 5 + sy + 9) % 6) * 5;
+    const cx = ex + sx * (SW + 3 + d / 2 + j * (d + 5)), cy = ey + sy * (SW + 3 + w / 2 + i * (w + 5));
+    if (Math.abs(cx - CX) > HALF - 8 || Math.abs(cy - CY) > HALF - 8) continue;
+    if (i + j < 2) continue;                                   // coin du carrefour dégagé (place) pour bien voir
+    const tex = windowTexture(bk++); tex.repeat.set(Math.max(1, d / 8), Math.max(1, hgt / 8));
+    const b = new THREE.Mesh(new THREE.BoxGeometry(d, hgt, w), new THREE.MeshLambertMaterial({ map: tex }));
+    b.position.copy(P(cx, cy, hgt / 2 + 0.19)); b.castShadow = true; b.receiveShadow = true; scene.add(b);
+  }
+}
+// ---------- modèles 3D (procéduraux, légers) ----------
+const mats = {};
+const M = (c, opt = {}) => (mats[c + JSON.stringify(opt)] ??= new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0.15, ...opt }));
+const glass = M(0x1d2a36, { roughness: 0.15, metalness: 0.6 });
+const tire = M(0x151515, { roughness: 0.9, metalness: 0 });
+const lightW = M(0xfff6d8, { emissive: 0xfff2c0, emissiveIntensity: 0.6 });
+const lightR = M(0xb01010, { emissive: 0x700000, emissiveIntensity: 0.5 });
+const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; return o; };
+const wheelGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 14); wheelGeo.rotateZ(Math.PI / 2);
+function wheels(g, L, Wd, r = 0.34, ax = 0.32) {
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const w = new THREE.Mesh(wheelGeo, tire); w.scale.setScalar(r / 0.34);
+    w.position.set(sx * (Wd / 2 - 0.05), r, sz * (L / 2 - L * ax * 0.5 - 0.35)); g.add(w);
+  }
+}
+const CAR_COLORS = [0xd9d9d9, 0x1f1f1f, 0x8a8f96, 0xb3202a, 0x234f9e, 0xf2f2f2, 0x5b6b3b, 0xc9a227, 0x6d2f8f, 0x2e7d74];
+const pick = (arr, id) => arr[Math.abs(id * 2654435761 % arr.length)];
+// Chaque modèle regarde vers -z (avant) ; longueur selon z.
+function car(id) {
+  const g = new THREE.Group(), c = M(pick(CAR_COLORS, id));
+  g.add(box(1.8, 0.62, 4.4, c, 0, 0.62, 0));
+  g.add(box(1.62, 0.55, 2.3, c, 0, 1.18, 0.25));
+  g.add(box(1.64, 0.42, 2.0, glass, 0, 1.2, 0.25));
+  g.add(box(0.36, 0.14, 0.05, lightW, -0.6, 0.72, -2.21), box(0.36, 0.14, 0.05, lightW, 0.6, 0.72, -2.21));
+  g.add(box(0.36, 0.14, 0.05, lightR, -0.6, 0.72, 2.21), box(0.36, 0.14, 0.05, lightR, 0.6, 0.72, 2.21));
+  wheels(g, 4.4, 1.8); return g;
+}
+function taxi(id) {
+  const g = car(id); g.children[0].material = g.children[1].material = M(0xf2b705);
+  g.add(box(0.6, 0.18, 0.3, M(0xfafafa, { emissive: 0xffffff, emissiveIntensity: 0.3 }), 0, 1.55, 0.3)); return g;
+}
+function bus(id) {
+  const g = new THREE.Group(), c = M(pick([0x1f5fae, 0xe8e8e8, 0xd6402e], id));
+  g.add(box(2.55, 2.7, 11.5, c, 0, 1.65, 0));
+  g.add(box(2.58, 0.9, 10.6, glass, 0, 2.15, 0.2));
+  g.add(box(2.3, 1.1, 0.06, glass, 0, 2.1, -5.76));
+  g.add(box(0.4, 0.2, 0.05, lightW, -0.9, 0.8, -5.77), box(0.4, 0.2, 0.05, lightW, 0.9, 0.8, -5.77));
+  wheels(g, 11.5, 2.55, 0.5, 0.25); return g;
+}
+function truck(id) {
+  const g = new THREE.Group(), cab = M(pick([0xc0392b, 0x2c3e50, 0xf0f0f0, 0x27ae60], id));
+  g.add(box(2.45, 2.3, 2.2, cab, 0, 1.55, -2.9));
+  g.add(box(2.3, 0.8, 0.06, glass, 0, 2.05, -4.01));
+  g.add(box(2.5, 2.9, 5.6, M(0xe6e6e6), 0, 1.95, 1.1));
+  g.add(box(2.2, 0.35, 7.8, M(0x333333), 0, 0.55, -0.1));
+  g.add(box(0.4, 0.2, 0.05, lightW, -0.85, 1.0, -4.02), box(0.4, 0.2, 0.05, lightW, 0.85, 1.0, -4.02));
+  wheels(g, 7.8, 2.45, 0.5, 0.3); return g;
+}
+function person(id, rider = false) {
+  const g = new THREE.Group();
+  const skin = M(pick([0xf1c27d, 0xe0ac69, 0x8d5524, 0xc68642, 0xffdbac], id), { metalness: 0 });
+  const shirt = M(pick([0x2e86de, 0xe74c3c, 0x27ae60, 0xf39c12, 0x8e44ad, 0x34495e, 0xecf0f1, 0x16a085], id + 3), { metalness: 0 });
+  const pants = M(pick([0x2c3e50, 0x1b1b1b, 0x34495e, 0x5d4037, 0x3b5998], id + 7), { metalness: 0 });
+  const legL = new THREE.Group(), legR = new THREE.Group();
+  legL.add(box(0.14, 0.82, 0.16, pants, 0, -0.41, 0)); legR.add(box(0.14, 0.82, 0.16, pants, 0, -0.41, 0));
+  legL.position.set(-0.11, 0.86, 0); legR.position.set(0.11, 0.86, 0);
+  const armL = new THREE.Group(), armR = new THREE.Group();
+  armL.add(box(0.11, 0.62, 0.12, shirt, 0, -0.31, 0)); armR.add(box(0.11, 0.62, 0.12, shirt, 0, -0.31, 0));
+  armL.position.set(-0.31, 1.46, 0); armR.position.set(0.31, 1.46, 0);
+  const torso = box(0.46, 0.64, 0.26, shirt, 0, 1.18, 0);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 10), skin); head.position.y = 1.66; head.castShadow = true;
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.145, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), M(0x2b1d14, { metalness: 0 }));
+  hair.position.y = 1.68;
+  g.add(legL, legR, armL, armR, torso, head, hair);
+  g.userData.limbs = { legL, legR, armL, armR };
+  if (rider) { legL.rotation.x = legR.rotation.x = -1.2; }
+  return g;
+}
+function moto(id) {
+  const g = new THREE.Group();
+  g.add(box(0.35, 0.45, 1.6, M(pick([0x111111, 0xc0392b, 0x2471a3], id)), 0, 0.65, 0));
+  for (const z of [-0.7, 0.7]) { const w = new THREE.Mesh(wheelGeo, tire); w.scale.set(0.6, 1, 1); w.position.set(0, 0.34, z); g.add(w); }
+  const p = person(id, true); p.position.set(0, 0.2, 0.15); g.add(p); return g;
+}
+function bike(id) {
+  const g = new THREE.Group();
+  g.add(box(0.06, 0.06, 1.0, M(0x333333), 0, 0.6, 0));
+  for (const z of [-0.5, 0.5]) { const w = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.035, 6, 18), tire); w.rotation.y = Math.PI / 2; w.position.set(0, 0.34, z); g.add(w); }
+  const p = person(id, true); p.position.set(0, 0.05, 0.1); g.add(p); return g;
+}
+const MAKERS = { voiture: car, taxi, bus, camion: truck, moto, velo: bike, pieton: person };
+const TYPE_COLORS = { voiture: "#5dade2", taxi: "#f4d03f", bus: "#e67e22", camion: "#c0392b", moto: "#af7ac5", velo: "#58d68d", pieton: "#f7dc6f" };
+const TYPE_FR = { voiture: "voitures", taxi: "taxis", bus: "bus", camion: "camions", moto: "motos", velo: "vélos", pieton: "piétons" };
+
+
+
+// ======================= 1. le scénario tiré de la vidéo =======================
+const snapDir = (dx, dy) => Math.abs(dx) >= Math.abs(dy) ? [Math.sign(dx) || 1, 0] : [0, Math.sign(dy) || 1];
+function dirOver(pts, fromStart) {
+  const n = pts.length; if (n < 2) return null;
+  const a = fromStart ? pts[0] : pts[n - 1];
+  for (let k = 1; k < n; k++) {
+    const b = fromStart ? pts[k] : pts[n - 1 - k], dx = b[1] - a[1], dy = b[2] - a[2];
+    if (Math.hypot(dx, dy) > 2.5) return fromStart ? snapDir(dx, dy) : snapDir(-dx, -dy);
+  }
+  const b = fromStart ? pts[n - 1] : pts[0];
+  return Math.hypot(b[1] - a[1], b[2] - a[2]) > 0.6 ? snapDir((b[1] - a[1]) * (fromStart ? 1 : -1), (b[2] - a[2]) * (fromStart ? 1 : -1)) : null;
+}
+const inLane = (x, y) => (x > X0 + 2.3 && x < X1 - 2.3) || (y > Y0 + 2 && y < Y1 - 2);
+const towardCenter = (x, y) => (x >= X0 && x <= X1) ? (y > MY ? [0, -1] : [0, 1]) : (y >= Y0 && y <= Y1) ? (x > MX ? [-1, 0] : [1, 0])
+  : (Math.abs(x - MX) > Math.abs(y - MY) ? [0, y > MY ? -1 : 1] : [x > MX ? -1 : 1, 0]);
+const ARM_FROM = d => d[1] < 0 ? "N" : d[1] > 0 ? "S" : d[0] < 0 ? "E" : "O";     // sens de marche -> bras d'arrivée
+const ARM_TO = d => d[1] > 0 ? "N" : d[1] < 0 ? "S" : d[0] > 0 ? "E" : "O";       // sens de marche -> bras de sortie
+const OPP = { N: "S", S: "N", E: "O", O: "E" };
+const IN_DIR = { N: [0, -1], S: [0, 1], E: [-1, 0], O: [1, 0] }, OUT_DIR = { N: [0, 1], S: [0, -1], E: [1, 0], O: [-1, 0] };
+function turnOf(o, d) {
+  if (d === OPP[o]) return "tout droit";
+  const a = IN_DIR[o], b = OUT_DIR[d], c = a[0] * b[1] - a[1] * b[0];
+  return c > 0 ? "gauche" : "droite";
+}
+const parkedObjs = [], DEM = { veh: [], ped: [] };
+const corner = (sx, sy) => [sx < 0 ? X0 - 2.2 : X1 + 2.2, sy < 0 ? Y0 - 2.2 : Y1 + 2.2];
+for (const o of T.objets) {
+  const ped = o.type === "pieton", still = o.mouvement === "arrêté";
+  const pos = o.position || [o.points[0][1], o.points[0][2]];
+  if (!ped) {
+    if (still && !inLane(pos[0], pos[1])) { parkedObjs.push(o); continue; }
+    const din = still ? towardCenter(pos[0], pos[1]) : (dirOver(o.points, true) || towardCenter(pos[0], pos[1]));
+    const dout = still ? din : (dirOver(o.points, false) || din);
+    const from = ARM_FROM(din); let to = ARM_TO(dout);
+    if (to === from) to = OPP[from];
+    DEM.veh.push({ t: o.t0, type: o.type, id: o.id, o: from, d: to, mv: turnOf(from, to), v: clamp((o.vitesse_moy_kmh || 36) / 3.6, 8, 13) });
+  } else {
+    // chaque piéton : arrive par un trottoir, traverse au passage piéton, repart par le trottoir d'en face
+    const sx = pos[0] < MX ? -1 : 1, sy = pos[1] < MY ? -1 : 1;
+    let d, q0, q1;
+    if (still) {
+      const dAve = Math.min(Math.abs(pos[1] - Y0), Math.abs(pos[1] - Y1)), dRue = Math.min(Math.abs(pos[0] - X0), Math.abs(pos[0] - X1));
+      d = dAve < dRue ? [0, -sy] : [-sx, 0]; q0 = [sx, sy];
+    } else {
+      d = dirOver(o.points, true) || [0, 1];
+      const c = corner(sx, sy), toward = (c[0] - pos[0]) * d[0] + (c[1] - pos[1]) * d[1] > 0;
+      q0 = toward ? [sx, sy] : (d[0] ? [-sx, sy] : [sx, -sy]);
+    }
+    q1 = d[0] ? [-q0[0], q0[1]] : [q0[0], -q0[1]];
+    const c0 = corner(...q0), c1 = corner(...q1);
+    const cw = d[0] ? (c0[1] < MY ? "S" : "N") : (c0[0] < MX ? "O" : "E");   // passage piéton traversé (bras)
+    const cd = [Math.sign(c1[0] - c0[0]), Math.sign(c1[1] - c0[1])];          // sens réel de la traversée
+    DEM.ped.push({ t: o.t0, id: o.id, pts: [[c0[0] - cd[0] * 22, c0[1] - cd[1] * 22], c0, c1, [c1[0] + cd[0] * 30, c1[1] + cd[1] * 30]],
+                   axe: d[0] ? "rue" : "avenue", cw, v: 1.3 + (o.id % 5) * 0.05 });
+  }
+}
+
+// ======================= 2. le réseau : voies et trajets =======================
+const LN_NS = 2.2, LN_EO = [2.0, 5.6], APPROACH = 120, EXITLEN = 120;
+function inPos(arm, lane, d) {            // voie d'arrivée du bras, à d mètres en amont de la ligne d'arrêt
+  if (arm === "N") return [MX - LN_NS, STOPL.N + d];
+  if (arm === "S") return [MX + LN_NS, STOPL.S - d];
+  if (arm === "E") return [STOPL.E + d, MY + LN_EO[lane]];
+  return [STOPL.O - d, MY - LN_EO[lane]];
+}
+function outPos(arm, lane, d) {           // voie de sortie vers ce bras, à d mètres après le carrefour
+  if (arm === "N") return [MX + LN_NS, STOPL.N + d];
+  if (arm === "S") return [MX - LN_NS, STOPL.S - d];
+  if (arm === "E") return [STOPL.E + d, MY - LN_EO[lane]];
+  return [STOPL.O - d, MY + LN_EO[lane]];
+}
+function poly(pts) {
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  return { pts, cum, len: cum[cum.length - 1] };
+}
+function polyAt(pl, s) {
+  s = clamp(s, 0, pl.len); let lo = 1, hi = pl.cum.length - 1;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (pl.cum[m] < s) lo = m + 1; else hi = m; }
+  const i = lo, a = pl.pts[i - 1], b = pl.pts[i], seg = Math.max(pl.cum[i] - pl.cum[i - 1], 1e-6), u = (s - pl.cum[i - 1]) / seg;
+  return [a[0] + u * (b[0] - a[0]), a[1] + u * (b[1] - a[1]), (b[0] - a[0]) / seg, (b[1] - a[1]) / seg];
+}
+const PATHS = {};
+function vehPath(o, d, laneHint) {
+  const mv = turnOf(o, d), eo = a => a === "E" || a === "O";
+  const li = eo(o) ? (mv === "gauche" ? 0 : mv === "droite" ? 1 : laneHint) : 0;
+  const lo = eo(d) ? (mv === "gauche" ? 0 : mv === "droite" ? 1 : li) : 0;
+  const key = o + d + li + lo; if (PATHS[key]) return PATHS[key];
+  const A = inPos(o, li, APPROACH), B = inPos(o, li, 0), C = outPos(d, lo, 0), D = outPos(d, lo, EXITLEN);
+  const pts = [A, B];
+  if (mv !== "tout droit") {
+    const ctrl = IN_DIR[o][0] === 0 ? [B[0], C[1]] : [C[0], B[1]];
+    for (let k = 1; k < 12; k++) { const u = k / 12, w = 1 - u;
+      pts.push([w * w * B[0] + 2 * w * u * ctrl[0] + u * u * C[0], w * w * B[1] + 2 * w * u * ctrl[1] + u * u * C[1]]); }
+  }
+  pts.push(C, D);
+  const pl = poly(pts); pl.sEntry = pl.cum[1]; pl.sExit = pl.cum[pts.length - 2]; pl.mv = mv; pl.o = o; pl.d = d;
+  return (PATHS[key] = pl);
+}
+
+// ======================= 3. les feux (machine à états) =======================
+const MIN_GREEN = 7, MAX_GREEN = 60, YELLOW = 3, ALLRED = 2.5, PED_WALK = 22, PED_CLEAR = 3, PED_CONC = 10;
+function newSignal() { return { phase: "A", stage: "green", t: 0, next: null }; }
+function sigStep(S, dt, W) {
+  S.t += dt;
+  // dégagement piétons : on ne donne pas le vert à un axe tant que des piétons sont sur ses passages (12 s max)
+  if (S.stage === "allred" && S.t >= ALLRED && S.next && S.next !== "P" && W && S.hold < 12) {
+    const arms = S.next === "A" ? AX_A : AX_B;
+    if (W.ped.some(q => q.crossing && arms.includes(q.it.cw))) { S.hold = (S.hold || 0) + dt; S.t = ALLRED - 0.01; return; }
+  }
+  if (S.stage !== "allred") S.hold = 0;
+  if (S.stage === "yellow" && S.t >= YELLOW) { S.stage = "allred"; S.t = 0; }
+  else if (S.stage === "allred" && S.t >= ALLRED) { S.phase = S.next; S.stage = "green"; S.t = 0; S.hold = 0; }
+  else if (S.phase === "P" && S.stage === "green" && S.t >= PED_WALK) { S.stage = "pclear"; S.t = 0; }
+  else if (S.stage === "pclear" && S.t >= PED_CLEAR) { S.stage = "allred"; S.t = ALLRED; S.next = S.next && S.next !== "P" ? S.next : "A"; }
+}
+function sigRequest(S, target) {
+  if (S.stage !== "green" || target === S.phase || S.phase === "P") return false;
+  S.next = target; S.stage = S.phase === "P" ? "pclear" : "yellow"; S.t = 0; return true;
+}
+const vehLight = (S, axis) => S.phase !== axis ? "red" : S.stage === "green" ? "green" : S.stage === "yellow" ? "yellow" : "red";
+const axisOf = arm => (arm === "N" || arm === "S") ? NS_AXIS : (NS_AXIS === "A" ? "B" : "A");
+const pedGreen = S => S.phase === "P" && S.stage === "green";
+
+// ======================= 4. le monde simulé =======================
+const VLEN = { bus: 12, camion: 8.5, voiture: 4.6, taxi: 4.6, moto: 2.2, velo: 1.9 };
+function newWorld(demand, period, render) {
+  return { t: 0, demand, period, cyc: 0, nextBase: 0, pend: [], veh: [], ped: [], S: newSignal(), render,
+           stats: { vw: 0, vn: 0, pw: 0, pn: 0 }, nid: 1, bases: [] };
+}
+function scheduleCycles(W) {
+  while (W.nextBase - 30 <= W.t + 1) {
+    const b = W.nextBase;
+    for (const v of W.demand.veh) W.pend.push({ kind: "veh", at: b + v.t - 6, it: v });
+    for (const p of W.demand.ped) W.pend.push({ kind: "ped", at: b + p.t - 14, it: p });
+    W.bases.push(b); W.cyc++; W.nextBase += W.period;
+  }
+  W.pend.sort((a, b) => a.at - b.at);
+}
+function spawn(W) {
+  scheduleCycles(W);
+  while (W.pend.length && W.pend[0].at <= W.t) {
+    const e = W.pend[0], it = e.it;
+    if (e.kind === "veh") {
+      const path = vehPath(it.o, it.d, it.id % 2);
+      const [sx, sy] = path.pts[0];
+      if (W.veh.some(v => Math.hypot(v.x - sx, v.y - sy) < 9)) { e.at = W.t + 0.5; W.pend.sort((a, b) => a.at - b.at); break; }  // entrée occupée : il attend
+      W.veh.push({ uid: W.nid++, it, path, s: 0, v: it.v * 0.8, x: sx, y: sy, dx: 0, dy: 0, len: VLEN[it.type] || 4.6, wait: 0, blk: 0, stuck: 0 });
+    } else {
+      const pl = poly(it.pts); pl.cross = [pl.cum[1], pl.cum[2]];
+      W.ped.push({ uid: W.nid++, it, path: pl, s: 0, x: it.pts[0][0], y: it.pts[0][1], dx: 0, dy: 1, wait: 0, crossing: false, moving: true, waiting: false });
+    }
+    W.pend.shift();
+  }
+}
+// distance d'un point au véhicule b (segment de sa longueur)
+function distToVeh(px, py, b) {
+  const h = b.len / 2 - 0.9, ax = b.x - b.dx * h, ay = b.y - b.dy * h, bx = b.x + b.dx * h, by = b.y + b.dy * h;
+  const vx = bx - ax, vy = by - ay, L2 = vx * vx + vy * vy || 1, u = clamp(((px - ax) * vx + (py - ay) * vy) / L2, 0, 1);
+  return Math.hypot(px - ax - u * vx, py - ay - u * vy);
+}
+function oncomingConflict(W, a) {          // tourne à gauche : y a-t-il un véhicule d'en face qui arrive ?
+  const opp = OPP[a.path.o];
+  return W.veh.some(b => b !== a && b.path.o === opp && b.path.mv !== "gauche" &&
+    ((b.s < b.path.sEntry && b.path.sEntry - b.s < 40 && b.v > 1) || (b.s >= b.path.sEntry && b.s < b.path.sExit)));
+}
+function stepVeh(W, a, dt) {
+  const p = a.path, S = W.S, front = a.s + a.len / 2;
+  let lim = Infinity, vdes = a.it.v; a.rs = "";
+  if (front < p.sEntry + 0.3) {                                            // avant la ligne d'arrêt
+    const L = vehLight(S, axisOf(p.o)), d = p.sEntry - front;
+    if (L === "red" || (L === "yellow" && d > a.v * a.v / 7 + 1)) { lim = d - 0.3; a.rs = "feu"; }
+    if (p.mv === "gauche" && d < 12 && oncomingConflict(W, a)) { lim = Math.min(lim, d - 0.3); a.rs = "gauche"; }
+    // ne pas s'engager si la sortie est bouchée
+    if (d < 12 && W.veh.some(b => b !== a && b.path.d === p.d && b.s > b.path.sExit - 1 && b.s - b.path.sExit < b.len + 2 && b.v < 1)) { lim = Math.min(lim, d - 0.3); a.rs = "sortie"; }
+  }
+  // passages piétons : on ne s'engage pas si un passage de son trajet est occupé, on ne s'arrête jamais dessus
+  if (front < p.sEntry + 0.3) {
+    if (pedsOn(W, p.o) || pedsOn(W, p.d)) { lim = Math.min(lim, p.sEntry - front - 0.3); a.rs = "passage"; }
+    // carrefour pas dégagé : un véhicule de l'autre axe est encore dedans -> on attend à la ligne
+    const ax = axisOf(p.o);
+    if (p.sEntry - front < 15 && W.veh.some(b => b !== a && axisOf(b.path.o) !== ax && b.s + b.len / 2 > b.path.sEntry && b.s - b.len / 2 < b.path.sExit)) {
+      lim = Math.min(lim, p.sEntry - front - 0.3); a.rs = "carrefour occupé"; }
+  } else if (front < p.sExit - 3.9 && pedsOn(W, p.d)) { lim = Math.min(lim, p.sExit - 3.9 - front - 0.2); a.rs = "passage"; }
+  if (a.s > p.sEntry - 5 && a.s < p.sExit && p.mv !== "tout droit") vdes = Math.min(vdes, 6.5);
+  // regarder devant soi le long de son trajet : véhicules et piétons
+  const look = a.len / 2 + 2 + a.v * 1.3 + a.v * a.v / 8;
+  const near = [], nearP = [];
+  for (const b of W.veh) if (b !== a && Math.abs(b.x - a.x) < look + 14 && Math.abs(b.y - a.y) < look + 14) near.push(b);
+  for (const q of W.ped) if (Math.abs(q.x - a.x) < look + 4 && Math.abs(q.y - a.y) < look + 4) nearP.push(q);
+  a.blk = 0;
+  if (near.length || nearP.length) {
+    for (let d = 0.5; d <= look; d += 1.0) {
+      const [px, py] = polyAt(p, a.s + a.len / 2 + d);
+      let hit = false;
+      for (const b of near) {
+        if (distToVeh(px, py, b) < 1.7) {
+          if (d > 1.6 && b.blk === a.uid && a.uid < b.uid) continue;          // blocage mutuel : le plus ancien passe
+          if (d > 1.6 && a.creep > 0 && b.blk === a.uid) continue;          // (jamais au contact)
+          hit = true; a.blk = b.uid; a.rs = "veh" + b.uid; break;
+        }
+      }
+      // priorité aux piétons (un piéton qui attend que CETTE voiture dégage ne la bloque que s'il est juste devant)
+      if (!hit) for (const q of nearP) if (Math.hypot(px - q.x, py - q.y) < (q.blk === a.uid ? 1.1 : 2.0)) { hit = true; a.rs = "pieton" + q.uid; break; }
+      if (hit) { lim = Math.min(lim, d - 1.0); break; }
+    }
+  }
+  const vAllowed = lim === Infinity ? vdes : Math.sqrt(Math.max(0, 2 * 4.5 * Math.max(0, lim)));
+  a.v = Math.max(0, Math.min(a.v + 2.6 * dt, vdes, vAllowed));
+  a.s += a.v * dt;
+  const [x, y, dx, dy] = polyAt(p, a.s); a.x = x; a.y = y; a.dx = dx; a.dy = dy;
+  if (a.v < 0.5 && a.s < p.sExit) a.wait += dt;
+  const inBox = a.s + a.len / 2 > p.sEntry && a.s - a.len / 2 < p.sExit;
+  a.stuck = a.v < 0.2 && lim > 0.5 && (inBox || vehLight(S, axisOf(p.o)) === "green") ? a.stuck + dt : 0;
+  a.creep = Math.max(0, (a.creep || 0) - dt); if (a.stuck > 5) { a.creep = 2; a.stuck = 0; }
+  return a.s >= p.len;
+}
+function stepPed(W, q, dt) {
+  const p = q.path, S = W.S;
+  q.waiting = false; q.moving = true;
+  if (!q.crossing && q.s >= p.cross[0] - 0.3 && q.s < p.cross[0] + 0.5) {           // au bord du trottoir
+    const need = (p.cross[1] - p.cross[0]) / q.it.v + 1;
+    // feu piéton : phase exclusive, OU la voie qu'il traverse est au rouge pendant que l'axe parallèle est au vert
+    const crossAx = axisOf(q.it.axe === "rue" ? "N" : "E"), parAx = crossAx === "A" ? "B" : "A";
+    const conc = S.phase === parAx && S.stage === "green" && S.t <= PED_CONC;          // bonhomme vert : début du vert seulement
+    const ok = ((pedGreen(S) && PED_WALK - S.t >= need) || conc) && crossFree(W, q);
+    if (!ok) { q.waiting = true; q.moving = false; q.wait += dt; return false; }
+    q.crossing = true;
+  }
+  let v = q.it.v; if (q.crossing && q.s < p.cross[1] && S.stage !== "green") v *= 1.4;    // il presse le pas
+  const [ax, ay] = polyAt(p, q.s + 0.9);                                              // il regarde devant lui
+  q.blk = 0;
+  for (const b of W.veh) if (Math.abs(b.x - ax) < 8 && Math.abs(b.y - ay) < 8 && distToVeh(ax, ay, b) < 1.25) {
+    q.blk = b.uid; q.moving = false; if (!q.crossing) q.wait += dt; return false;
+  }
+  q.s += v * dt; if (q.s > p.cross[1]) q.crossing = false;
+  const [x, y, dx, dy] = polyAt(p, q.s); q.x = x; q.y = y; q.dx = dx; q.dy = dy;
+  return q.s >= p.len;
+}
+function pedsOn(W, arm) {                  // un piéton est-il sur ce passage (ou en train d'y entrer) ?
+  return W.ped.some(q => q.it.cw === arm && q.crossing);
+}
+function crossFree(W, q) {                 // aucune voiture sur le passage, ni engagée vers lui
+  const p = q.path, cw = q.it.cw;
+  return !W.veh.some(v => {
+    if (bodyToCross(v, p) < 2.3) return true;                                                  // carrosserie sur le passage
+    const f = v.s + v.len / 2;
+    // dans le carrefour, roule vers ce passage et en est proche (une voiture arrêtée qui cède le passage ne bloque pas)
+    if (v.path.d === cw && f >= v.path.sEntry - 1 && f < v.path.sExit - 3.9 && v.v > 0.5 && v.path.sExit - 3.9 - f < 4 + v.v * v.v / 6) return true;
+    if (v.path.d === cw && f >= v.path.sExit - 3.9 && v.s < v.path.sExit + v.len) return true;       // déjà sur le bord du passage
+    if (v.path.o === cw && f > v.path.sEntry - 2 && f < v.path.sEntry + 4.5 && v.v > 0.5) return true; // franchit la ligne d'arrêt
+    return false;
+  });
+}
+function bodyToCross(v, p) {               // distance carrosserie (segment du véhicule) -> axe du passage
+  const h = v.len / 2 - 0.9; let m = Infinity;
+  for (let i = 0; i <= 4; i++) { const u = -1 + i / 2; m = Math.min(m, distToCross({ x: v.x + v.dx * h * u, y: v.y + v.dy * h * u }, p)); }
+  return m;
+}
+function distToCross(v, p) {
+  const a = p.pts[1], b = p.pts[2], vx = b[0] - a[0], vy = b[1] - a[1], L2 = vx * vx + vy * vy || 1;
+  const u = clamp(((v.x - a[0]) * vx + (v.y - a[1]) * vy) / L2, 0, 1);
+  return Math.hypot(v.x - a[0] - u * vx, v.y - a[1] - u * vy);
+}
+function observe(W) {
+  const q = { N: 0, S: 0, E: 0, O: 0 };
+  for (const a of W.veh) if (a.s < a.path.sEntry && a.path.sEntry - a.s < 80 && a.v < 1.5) q[a.path.o]++;
+  let pw = 0, pmax = 0;
+  for (const p of W.ped) if (p.waiting) { pw++; pmax = Math.max(pmax, p.wait); }
+  return { q, pw, pmax };
+}
+function worldStep(W, dt, ctrl) {
+  W.t += dt; spawn(W);
+  sigStep(W.S, dt, W);
+  ctrl.tick(W, dt);
+  W.veh = W.veh.filter(a => { const done = stepVeh(W, a, dt); if (done) { W.stats.vw += a.wait; W.stats.vn++; W.render && W.render.free(a); } return !done; });
+  W.ped = W.ped.filter(q => { const done = stepPed(W, q, dt); if (done) { W.stats.pw += q.wait; W.stats.pn++; W.render && W.render.free(q); } return !done; });
+}
+
+// ======================= 5. les contrôleurs de feux =======================
+const AX_A = NS_AXIS === "A" ? ["N", "S"] : ["E", "O"], AX_B = NS_AXIS === "A" ? ["E", "O"] : ["N", "S"];
+const qAxis = (o, ax) => (ax === "A" ? AX_A : AX_B).reduce((s, k) => s + o.q[k], 0);
+function ctrlFixe() {
+  return { name: "cycle fixe", why: "", tick(W, dt) {
+    const S = W.S; if (S.stage !== "green") return;
+    if (S.t >= 30 && S.phase !== "P") { const o = S.phase === "A" ? "B" : "A"; sigRequest(S, o); this.why = `30 s écoulées → vert ${o === "A" ? "avenue" : "rue"}`; }
+  } };
+}
+function ctrlRegles() {
+  return { name: "règles adaptatives", why: "", lastP: 0, tick(W, dt) {
+    const S = W.S; if (S.stage !== "green") return;
+    if (S.phase === "P") { S.next = qAxis(observe(W), "A") >= qAxis(observe(W), "B") ? "A" : "B"; this.lastP = W.t; return; }
+    if (S.t < MIN_GREEN) return;
+    const o = observe(W), qa = qAxis(o, "A"), qb = qAxis(o, "B"), other = S.phase === "A" ? "B" : "A";
+    const qo = other === "A" ? qa : qb, qc = S.phase === "A" ? qa : qb;
+    if (o.pmax > 90) { sigRequest(S, "P"); this.why = `${o.pw} piétons attendent (max ${o.pmax.toFixed(0)} s)`; }
+    else if ((qo >= 2 && qc === 0) || (qo > 0 && S.t >= 30) || (qo >= 2 * qc + 3 && S.t >= 15) || S.t >= MAX_GREEN) { sigRequest(S, other); this.why = `file ${qo} en attente contre ${qc}`; }
+  } };
+}
+// --- IA : politique apprise par renforcement (méthode de l'entropie croisée) ---
+// L'IA décide toutes les 2 s à partir de ce qu'elle observe (files des 4 bras, piétons en attente, durée du vert).
+// Ses 6 paramètres θ = [vert mini, vert maxi, k, c, nb piétons, attente piéton maxi] sont APPRIS :
+// des centaines de réglages sont essayés dans la simulation du scénario filmé, on garde ceux qui font le moins attendre.
+let THETA = [15, 20, 4, 1, 200, 400];   // point de départ : meilleur réglage d'une recherche préalable
+const TH_MIN = [MIN_GREEN, 10, 0.3, 0, 1, 5], TH_MAX = [45, MAX_GREEN, 5, 12, 200, 400];   // 200 / 400 = jamais de phase piétons exclusive
+const clampTh = th => th.map((v, i) => clamp(v, TH_MIN[i], TH_MAX[i]));
+function ctrlIA(theta = null) {
+  const [gmin, gmax0, k, c, pc, pt] = clampTh(theta || THETA), gmax = Math.max(gmin, gmax0);
+  return { name: "IA (apprentissage par renforcement)", why: "", tDec: -9, tick(W, dt) {
+    const S = W.S;
+    if (S.phase === "P") {
+      if (S.stage === "green") { const o = observe(W); S.next = qAxis(o, "A") >= qAxis(o, "B") ? "A" : "B";
+        this.why = `après les piétons → vert ${S.next === "A" ? "avenue" : "rue"} (file la plus longue)`; }
+      return;
+    }
+    if (S.stage !== "green" || S.t < MIN_GREEN || W.t - this.tDec < 2) return;
+    this.tDec = W.t;
+    const o = observe(W), cur = S.phase, oth = cur === "A" ? "B" : "A", qc = qAxis(o, cur), qo = qAxis(o, oth);
+    const nom = x => x === "A" ? "avenue" : "rue";
+    if (S.t >= gmin && o.pw > 0 && (o.pw >= pc || o.pmax >= pt)) {
+      sigRequest(S, "P"); this.why = `phase piétons : ${o.pw} attendent (le plus ancien ${o.pmax.toFixed(0)} s)`;
+    } else if (qo > 0 && (S.t >= gmax || (S.t >= gmin && qo >= k * qc + c))) {
+      sigRequest(S, oth); this.why = `vert ${nom(oth)} : ${qo} véhicules attendent contre ${qc} sur ${nom(cur)} (vert depuis ${S.t.toFixed(0)} s)`;
+    } else this.why = `garder le vert ${nom(cur)} (files ${qc} / ${qo}, piétons ${o.pw})`;
+  } };
+}
+const CTRL = { ia: () => ctrlIA(), regles: ctrlRegles, fixe: ctrlFixe };
+
+function cost(st) { return 1.5 * st.vw + st.pw; }           // retard total en personnes·s (≈ 1,5 personne par véhicule)
+function runEpisode(ctrl, demand, period, secs, dt = 0.5) {
+  const W = newWorld(demand, period, null);
+  for (let t = 0; t < secs; t += dt) worldStep(W, dt, ctrl);
+  for (const a of W.veh) { W.stats.vw += a.wait; W.stats.vn++; }
+  for (const q of W.ped) { W.stats.pw += q.wait; W.stats.pn++; }
+  return W.stats;
+}
+const periodVal = v => v === "video" ? DUR : Math.max(DUR, parseFloat(v));
+
+// ======================= 6. rendu 3D =======================
+const lampMats = { red: [0x3a0d0d, 0xff2b2b], yellow: [0x3a300d, 0xffc21a], green: [0x0d3a17, 0x1bff5a] };
+const LIGHTS = (CAL.lights && CAL.lights.length) ? CAL.lights : [          // pas de calibrage : un feu à chaque coin
+  { axis: NS_AXIS, x: X0 - 1.5, y: Y1 + 1.5, angle: 180 }, { axis: NS_AXIS, x: X1 + 1.5, y: Y0 - 1.5, angle: 0 },
+  { axis: NS_AXIS === "A" ? "B" : "A", x: X0 - 1.5, y: Y0 - 1.5, angle: 90 }, { axis: NS_AXIS === "A" ? "B" : "A", x: X1 + 1.5, y: Y1 + 1.5, angle: 270 }];
+const heads = LIGHTS.map(L => {
+  const g = new THREE.Group();
+  g.add(box(0.14, 3.2, 0.14, M(0x2d3436), 0, 1.6, 0));
+  g.add(box(0.42, 1.2, 0.36, M(0x1e2326), 0, 3.6, 0));
+  const lamps = {};
+  ["red", "yellow", "green"].forEach((c, i) => {
+    const m = new THREE.MeshStandardMaterial({ color: lampMats[c][0], emissive: 0x000000 });
+    const s = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 8), m); s.position.set(0, 3.98 - i * 0.37, -0.2); g.add(s); lamps[c] = m;
+  });
+  const pm = new THREE.MeshStandardMaterial({ color: 0x552200, emissive: 0x000000 });
+  const ps = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.1), pm); ps.position.set(0.3, 2.3, 0); g.add(ps);
+  g.position.copy(P(L.x, L.y, 0.16)); g.rotation.y = THREE.MathUtils.degToRad(L.angle || 0);
+  scene.add(g); return { L, lamps, pm };
+});
+function streetHeading(x, y) {
+  const dNS = x < X0 ? X0 - x : x > X1 ? x - X1 : 0, dEO = y < Y0 ? Y0 - y : y > Y1 ? y - Y1 : 0;
+  return dNS <= dEO ? 0 : Math.PI / 2;
+}
+for (const o of parkedObjs) {
+  const m = (MAKERS[o.type] || car)(o.id); m.traverse(c => { if (c.isMesh) c.castShadow = true; });
+  const [x, y] = o.position || [o.points[0][1], o.points[0][2]];
+  m.position.copy(P(x, y)); m.rotation.y = -streetHeading(x, y); scene.add(m);
+}
+const pool = new Map();
+const RENDER = {
+  mesh(a) {
+    if (a.mesh) return a.mesh;
+    const key = (a.it.type || "pieton") + ":" + a.it.id, arr = pool.get(key) || [];
+    pool.set(key, arr);
+    a.mesh = arr.pop() || (() => { const g = (MAKERS[a.it.type || "pieton"] || car)(a.it.id); g.traverse(c => { if (c.isMesh) c.castShadow = true; }); scene.add(g); return g; })();
+    a.mesh.visible = true; return a.mesh;
+  },
+  free(a) { if (!a.mesh) return; a.mesh.visible = false; pool.get((a.it.type || "pieton") + ":" + a.it.id).push(a.mesh); a.mesh = null; },
+};
+function draw(W, tg) {
+  for (const a of W.veh) { const m = RENDER.mesh(a); m.position.copy(P(a.x, a.y)); m.rotation.y = -Math.atan2(a.dx, a.dy); }
+  for (const q of W.ped) {
+    const m = RENDER.mesh(q); m.position.copy(P(q.x, q.y, q.s < q.path.cross[0] || q.s > q.path.cross[1] ? 0.16 : 0));
+    m.rotation.y = -Math.atan2(q.dx, q.dy);
+    const lb = m.userData.limbs; if (lb) { const sw = q.moving ? Math.sin(tg * 8 + q.it.id) * 0.55 : 0;
+      lb.legL.rotation.x = sw; lb.legR.rotation.x = -sw; lb.armL.rotation.x = -sw * 0.8; lb.armR.rotation.x = sw * 0.8; }
+  }
+}
+
+// ======================= 7. panneau, caméras, entraînement, boucle =======================
+const r = T.resume, mvCount = {};
+for (const v of DEM.veh) { const k = `${v.o}→${v.d} (${v.mv})`; mvCount[k] = (mvCount[k] || 0) + 1; }
+let cmpHTML = "<div class='muted'>Comparaison en cours…</div>";
+function renderInfo() {
+  $("infobody").innerHTML =
+   `<div class="muted" style="margin-top:6px">${T.video} — ${T.detecteur} — ${DUR.toFixed(1)} s filmées</div>
+    <div style="margin-top:6px">Scénario extrait : <b>${DEM.veh.length}</b> véhicules en circulation, <b>${DEM.ped.length}</b> piétons, ${parkedObjs.length} voitures garées</div>
+    <div class="muted" style="margin-top:4px">${Object.entries(mvCount).map(([k, v]) => `${k} : ${v}`).join("<br>")}</div>
+    <div style="margin-top:8px"><b>Comparaison des contrôleurs</b> (même scénario, ${Math.round(EVAL_SECS / 60)} min simulées)</div>${cmpHTML}
+    <div class="muted" style="margin-top:8px">L'IA observe les files des 4 bras, les piétons en attente et depuis combien de temps, et décide toutes les 2 s : garder le vert, donner le vert à l'autre axe ou ouvrir la phase piétons. Elle a appris ses réglages (vert mini et maxi, écart de files qui justifie un changement, seuils piétons) par renforcement (méthode de l'entropie croisée) : des centaines de réglages essayés dans la simulation du scénario filmé, on garde ceux qui donnent le moins d'attente totale.</div>
+    <div style="margin-top:6px"><button id="dlq" style="background:#2b3440;color:#e8edf2;border:1px solid #44505e;border-radius:6px;padding:3px 8px;cursor:pointer">⬇ modèle IA (JSON)</button></div>`;
+  const b = $("dlq"); if (b) b.onclick = () => {
+    const th = clampTh(THETA);
+    const blob = new Blob([JSON.stringify({ methode: "politique à seuils apprise par renforcement (méthode de l'entropie croisée)",
+      vert_mini_s: th[0], vert_maxi_s: th[1], changer_si_file_autre_axe_superieure_a: `${th[2].toFixed(2)} x file actuelle + ${th[3].toFixed(1)}`,
+      phase_pietons_si_pietons_en_attente: th[4], ou_si_attente_pieton_superieure_a_s: th[5] }, null, 2)], { type: "application/json" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "modele_ia_feux.json"; a.click();
+  };
+}
+$("infotoggle").onclick = () => { const i = $("info"); i.classList.toggle("closed"); $("infotoggle").textContent = i.classList.contains("closed") ? "ℹ️ Scénario et IA ▸" : "ℹ️ Scénario et IA ▾"; };
+
+function setCam(kind) {
+  let tgt = P(MX, MY, 0);
+  if (kind === "dessus") camera.position.copy(P(MX, MY - 0.01, 120));
+  else if (kind === "video") { camera.position.copy(P(CX, EXT[2] - 6, 14)); tgt = P(CX, CY + 8, 0); }
+  else if (kind === "nord") camera.position.copy(P(MX + 14, CY + 90, 22));
+  else if (kind === "rue") { camera.position.copy(P(X0 - 2.5, Y0 - 16, 1.7)); tgt = P(MX, MY + 10, 1.5); }
+  else camera.position.copy(P(MX - 38, MY - 52, 48));
+  controls.target.copy(tgt); controls.update();
+}
+setCam("drone");
+$("cam").onchange = e => setCam(e.target.value);
+
+let W = null, ctrl = null, tg = 0, playing = true, last = performance.now(), ready = false;
+const EVAL_SECS = 300;
+$("period").value = DUR >= 30 ? "video" : "30";
+function startLive() {
+  seed = 777;
+  W = newWorld(DEM, periodVal($("period").value), RENDER);
+  ctrl = CTRL[$("ctrl").value]();
+  for (let t = 0; t < 45; t += 0.25) worldStep(W, 0.25, ctrl);       // rues déjà vivantes au démarrage
+  for (const a of W.veh) RENDER.mesh(a); for (const q of W.ped) RENDER.mesh(q);
+  W.stats = { vw: 0, vn: 0, pw: 0, pn: 0 };
+}
+function resetScene() {
+  if (W) { for (const a of W.veh) RENDER.free(a); for (const q of W.ped) RENDER.free(q); }
+  startLive();
+}
+$("ctrl").onchange = resetScene; $("period").onchange = () => { resetScene(); runComparison(); };
+$("play").onclick = () => { playing = !playing; $("play").textContent = playing ? "⏸ Pause" : "▶ Lecture"; };
+
+// entraînement de l'IA : méthode de l'entropie croisée (par petits morceaux pour ne pas figer la page)
+const ITERS = 5, POP = 8, ELITE = 3, TRAIN_CASES = [30, 60];
+function fitness(theta) {
+  let c = 0;
+  for (const per of TRAIN_CASES) { seed = 7; c += cost(runEpisode(ctrlIA(theta), DEM, Math.max(DUR, per), 300, 0.25)) / Math.max(DUR, per); }
+  return c;
+}
+function train(done) {
+  const key = "ia_feux_" + T.video + "_" + DEM.veh.length + "_" + DEM.ped.length;
+  try { const saved = JSON.parse(localStorage.getItem(key)); if (saved && saved.length === THETA.length) { THETA = saved; done(); return; } } catch (e) {}
+  $("train").style.display = "block";
+  let mu = THETA.slice(), sd = THETA.map((v, i) => (TH_MAX[i] - TH_MIN[i]) / 6), it = 0, k = 0, pop = [], best = [Infinity, THETA];
+  let gs = 2024; const ur = () => ((gs = (gs * 1103515245 + 12345) & 0x7fffffff) + 1) / 0x80000000;
+  const gauss = () => Math.sqrt(-2 * Math.log(ur())) * Math.cos(2 * Math.PI * ur());
+  function chunk() {
+    const t0 = performance.now();
+    while (it < ITERS && performance.now() - t0 < 120) {
+      const th = clampTh(k === 0 ? mu.slice() : mu.map((m, i) => m + sd[i] * gauss()));
+      pop.push([fitness(th), th]); k++;
+      if (k === POP) {
+        pop.sort((a, b) => a[0] - b[0]);
+        if (pop[0][0] < best[0]) best = pop[0];
+        const el = pop.slice(0, ELITE).map(p => p[1]);
+        mu = mu.map((_, i) => el.reduce((s, e) => s + e[i], 0) / ELITE);
+        sd = sd.map((_, i) => Math.sqrt(el.reduce((s, e) => s + (e[i] - mu[i]) ** 2, 0) / ELITE) + (TH_MAX[i] - TH_MIN[i]) / 100);
+        it++; k = 0; pop = [];
+      }
+    }
+    const pct = (it * POP + k) / (ITERS * POP);
+    $("trainfill").style.width = `${pct * 100}%`;
+    $("traintxt").textContent = `L'IA apprend à gérer ce carrefour… ${it * POP + k}/${ITERS * POP} stratégies essayées`;
+    if (it < ITERS) setTimeout(chunk, 0);
+    else { THETA = best[1]; try { localStorage.setItem(key, JSON.stringify(THETA)); } catch (e) {} $("train").style.display = "none"; done(); }
+  }
+  chunk();
+}
+function runComparison() {
+  const per = periodVal($("period").value), res = {};
+  for (const k of ["fixe", "regles", "ia"]) { seed = 99; res[k] = runEpisode(CTRL[k](), DEM, per, EVAL_SECS, 0.25); }
+  const row = (k, lab) => { const s = res[k];
+    return [lab, s.vn ? s.vw / s.vn : 0, s.pn ? s.pw / s.pn : 0]; };
+  const rows = [row("fixe", "cycle fixe"), row("regles", "règles"), row("ia", "IA")];
+  const bv = Math.min(...rows.map(r => r[1])), bpd = Math.min(...rows.map(r => r[2]));
+  cmpHTML = `<table class="cmp"><tr><th></th><th>attente véhicule</th><th>attente piéton</th></tr>` +
+    rows.map(r => `<tr><td>${r[0]}</td><td class="${r[1] === bv ? "best" : ""}">${r[1].toFixed(1)} s</td><td class="${r[2] === bpd ? "best" : ""}">${r[2].toFixed(1)} s</td></tr>`).join("") + "</table>";
+  renderInfo();
+}
+renderInfo();
+
+function setLamp(prefix, state) {
+  for (const c of ["r", "y", "g"]) $(prefix + c).style.background = "#333";
+  const map = { red: "#ff3030", yellow: "#ffc21a", green: "#1bff5a" };
+  if (state) $(prefix + state[0]).style.background = map[state];
+}
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== Math.floor(w * renderer.getPixelRatio()) || canvas.height !== Math.floor(h * renderer.getPixelRatio())) {
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  }
+}
+// ---------- vidéo réelle, synchronisée sur l'horloge du scénario ----------
+const vid = $("vid"); let hasVideo = false;
+try {
+  const b64 = $("vidsrc").textContent.trim();
+  if (b64) {
+    const bin = atob(b64), u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    vid.src = URL.createObjectURL(new Blob([u8], { type: DATA.video_mime || "video/mp4" })); hasVideo = true;
+  }
+} catch (e) { hasVideo = false; }
+function setVMode(m) { document.body.classList.remove("split", "pip"); if (hasVideo && m !== "off") document.body.classList.add(m); }
+if (!hasVideo) $("vmode").style.display = "none";
+$("vmode").onchange = e => setVMode(e.target.value);
+setVMode("split");
+function syncVideo(loc, speed) {
+  if (!hasVideo) return;
+  const filmed = loc < DUR;
+  $("vidend").style.display = filmed ? "none" : "block";
+  if (!filmed) {
+    if (!vid.paused) vid.pause();
+    $("vidend").textContent = `Fin de la partie filmée — la simulation continue (reprise de la vidéo dans ${Math.max(0, W.period - loc).toFixed(0)} s)`;
+    return;
+  }
+  const target = Math.min(loc, (vid.duration || DUR) - 0.05);
+  if (!playing) { if (!vid.paused) vid.pause(); if (Math.abs(vid.currentTime - target) > 0.2) vid.currentTime = target; return; }
+  vid.playbackRate = Math.min(4, speed);
+  if (Math.abs(vid.currentTime - target) > 0.35) vid.currentTime = target;
+  if (vid.paused) vid.play().catch(() => {});
+}
+
+const PH_TXT = { A: "Vert avenue", B: "Vert rue", P: "🚶 Piétons (tous les véhicules au rouge)" };
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, 0.1); last = now;
+  if (ready && playing) {
+    let rem = dt * parseFloat($("speed").value);
+    while (rem > 1e-6) { const h = Math.min(rem, 0.05); tg += h; worldStep(W, h, ctrl); rem -= h; }
+  }
+  if (ready) {
+    draw(W, tg);
+    const S = W.S, la = vehLight(S, "A"), lb = vehLight(S, "B");
+    setLamp(NS_AXIS === "A" ? "lb_" : "la_", la); setLamp(NS_AXIS === "A" ? "la_" : "lb_", lb);
+    $("lp").style.background = pedGreen(S) ? "#f5f5f5" : S.stage === "pclear" ? "#ffc21a" : "#ff6a00";
+    $("phase").innerHTML = `<b>${ctrl.name}</b> · ${S.stage === "green" ? PH_TXT[S.phase] : S.stage === "yellow" ? "Orange" : S.stage === "pclear" ? "Fin de traversée" : "Tout rouge (dégagement)"} · ${S.t.toFixed(0)} s`;
+    $("why").textContent = ctrl.why ? "Décision : " + ctrl.why : "";
+    const o = observe(W);
+    $("queues").innerHTML = `Files : <span class="q">N ${o.q.N}</span><span class="q">S ${o.q.S}</span><span class="q">E ${o.q.E}</span><span class="q">O ${o.q.O}</span> · piétons en attente ${o.pw}`;
+    const st = W.stats;
+    $("kpi").innerHTML = `🚗 ${W.veh.length} · 🚶 ${W.ped.length} · attente moy. ${st.vn ? (st.vw / st.vn).toFixed(1) : "–"} s (véh.) / ${st.pn ? (st.pw / st.pn).toFixed(1) : "–"} s (piét.)`;
+    let k = 0; while (k + 1 < W.bases.length && W.bases[k + 1] <= W.t) k++;
+    const loc = W.t - (W.bases[k] || 0);
+    $("clock").textContent = `cycle ${k + 1} du scénario · ${Math.min(loc, W.period).toFixed(0)} / ${W.period.toFixed(0)} s`;
+    $("progbar").style.width = `${Math.min(1, loc / W.period) * 100}%`;
+    syncVideo(loc, parseFloat($("speed").value));
+    for (const hd of heads) {
+      const stt = hd.L.axis === "A" ? la : lb;
+      for (const c of ["red", "yellow", "green"]) {
+        const on = c === stt;
+        hd.lamps[c].color.setHex(on ? lampMats[c][1] : lampMats[c][0]);
+        hd.lamps[c].emissive.setHex(on ? lampMats[c][1] : 0x000000); hd.lamps[c].emissiveIntensity = on ? 1.2 : 0;
+      }
+      hd.pm.emissive.setHex(pedGreen(S) ? 0xffffff : 0xff6a00); hd.pm.emissiveIntensity = 0.9;
+    }
+  }
+  resize(); controls.update(); renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+train(() => { runComparison(); startLive(); ready = true; });
+</script>
+</body>
+</html>

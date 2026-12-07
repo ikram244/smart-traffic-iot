@@ -16,8 +16,9 @@ OVERPASS_MIRRORS = [
 ]
 
 USER_AGENT = "smart-traffic-two-directions/1.0 (projet étudiant ENSAJ)"
+OSM_API = "https://api.openstreetmap.org/api/0.6/map"
 MAX_RADIUS_M = 800
-RETRIES_PER_SERVER = 2
+RETRIES_PER_SERVER = 1
 REQUEST_TIMEOUT = 120
 
 
@@ -114,7 +115,24 @@ def download_osm(
                 if attempt < RETRIES_PER_SERVER:
                     time.sleep(3 * attempt)
 
+    # Secours : API officielle d'OpenStreetMap (indépendante des serveurs Overpass, souvent surchargés).
+    # Elle renvoie toute la zone (bâtiments compris) ; netconvert ne garde que les routes.
+    s_, w_, n_, e_ = bbox_around(lat, lon, min(radius_m, 400))
+    url = f"{OSM_API}?bbox={w_:.6f},{s_:.6f},{e_:.6f},{n_:.6f}"
+    try:
+        print(f"[OSM] Secours : API officielle {url}")
+        response = requests.get(url, headers=headers, timeout=timeout)
+        response.raise_for_status()
+        content = response.content
+        if b"<osm" in content and b"<way" in content and b'k="highway"' in content:
+            out_file.write_bytes(content)
+            print(f"[OSM] Téléchargement réussi (API officielle) : {out_file}")
+            return out_file
+        errors.append("API officielle OSM : réponse sans route")
+    except requests.RequestException as exc:
+        errors.append(f"API officielle OSM : {exc}")
+
     raise DownloadError(
-        "Téléchargement Overpass impossible après plusieurs tentatives :\n"
+        "Téléchargement OSM impossible (serveurs Overpass et API officielle) :\n"
         + "\n".join(errors)
     )

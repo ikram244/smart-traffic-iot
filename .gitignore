@@ -16,3 +16,6 @@ videos/*.avi
 videos/*.mov
 _sauvegarde_avant_iot/
 _pour_github/
+
+# dossiers internes de l outil d assistance
+.claude/

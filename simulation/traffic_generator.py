@@ -271,12 +271,17 @@ def generate_routes(
 
             for outgoing_edge, direction in movements:
 
-                downstream_path = _find_destination(
-                    net,
-                    outgoing_edge,
-                    destination_candidates,
-                    destination_cache,
-                )
+                try:
+                    downstream_path = _find_destination(
+                        net,
+                        outgoing_edge,
+                        destination_candidates,
+                        destination_cache,
+                    )
+                except ValueError:
+                    # sortie en cul-de-sac au bord de la zone téléchargée : le véhicule
+                    # quitte la simulation juste après le carrefour (le feu reste mesuré).
+                    downstream_path = [outgoing_edge]
 
                 # amont (dont l'approche elle-même) + sortie et suite. list(...) : selon la version
                 # de sumolib, getShortestPath renvoie un tuple.

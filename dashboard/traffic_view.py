@@ -27,39 +27,16 @@ def render_lights(row: dict | None, topo) -> None:
 
 
 def render_stats(snap: dict) -> None:
+    """L'essentiel : 4 chiffres et les files d'attente."""
     row, hist = snap["row"], snap["history"]
     if not row:
-        st.info("Aucune donnée : lancez la simulation.")
+        st.info("Lancez la simulation pour voir les mesures.")
         return
-    c = st.columns(6)
+    c = st.columns(4)
     c[0].metric("Temps simulé", f"{int(row['t'])} s")
-    c[1].metric("Véhicules dans le réseau", row["in_network"])
-    c[2].metric("Passés au carrefour", row["passed_junction"])
-    c[3].metric("Terminés", row["arrived"])
-    c[4].metric("Attente moy. (terminés)", f"{row['mean_wait_s']} s")
-    c[5].metric("Vitesse moy. A / B", f"{row['speed_a']:.1f} / {row['speed_b']:.1f} m/s")
+    c[1].metric("Passés au carrefour", row["passed_junction"])
+    c[2].metric("Attente moyenne", f"{row['mean_wait_s']} s")
+    c[3].metric("File A / B", f"{row['queue_a']} / {row['queue_b']}")
     df = pd.DataFrame(hist).set_index("t")
-    g1, g2 = st.columns(2)
-    g1.caption("Files d'attente (véhicules à l'arrêt)")
-    g1.line_chart(df[["queue_a", "queue_b"]], height=220)
-    g2.caption("Attente maximale du premier véhicule (s)")
-    g2.line_chart(df[["wait_a", "wait_b"]], height=220)
-    g3, g4 = st.columns(2)
-    g3.caption("Véhicules présents sur les approches")
-    g3.line_chart(df[["count_a", "count_b"]], height=200)
-    g4.caption("Débit cumulé : passés au carrefour")
-    g4.line_chart(df[["passed_junction", "arrived"]], height=200)
-
-
-def render_video_stats(snap: dict) -> None:
-    """Comparaison caméra (réel) / jumeau numérique SUMO, quand la source du trafic est la vidéo."""
-    hist = snap["history"]
-    if not hist or snap.get("source") != "video":
-        return
-    df = pd.DataFrame(hist).set_index("t")
-    st.markdown("**🎥 Caméra (vidéo réelle) vs jumeau numérique (SUMO)**")
-    g1, g2 = st.columns(2)
-    g1.caption("Véhicules présents sur les approches : caméra (cam_) et SUMO (count_)")
-    g1.line_chart(df[["cam_a", "count_a", "cam_b", "count_b"]], height=220)
-    g2.caption("Véhicules injectés dans SUMO depuis la vidéo (cumul) et piétons vus")
-    g2.line_chart(df[["inj_a", "inj_b", "pietons"]], height=220)
+    st.caption("Files d'attente (véhicules à l'arrêt) sur les axes A et B")
+    st.area_chart(df[["queue_a", "queue_b"]].rename(columns={"queue_a": "axe A", "queue_b": "axe B"}), height=230)

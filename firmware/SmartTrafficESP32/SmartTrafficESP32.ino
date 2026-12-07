@@ -2,16 +2,10 @@
 #include <WebServer.h>
 #include <PubSubClient.h>   // Arduino IDE : Outils > Gérer les bibliothèques > « PubSubClient » (Nick O'Leary)
 
-// ===== Wi-Fi et adresse du broker MQTT =====
-// Vos valeurs réelles sont dans secrets.h (même dossier, NON publié sur GitHub).
-// Pour un nouveau PC : copier secrets.example.h en secrets.h et le remplir.
-#if __has_include("secrets.h")
-#include "secrets.h"
-#else
-#define WIFI_SSID "VOTRE_WIFI_2.4GHz"
-#define WIFI_MOT_DE_PASSE "VOTRE_MOT_DE_PASSE"
-#define MQTT_SERVEUR "192.168.1.10"   // adresse IPv4 du PC (ipconfig)
-#endif
+// ===== Wi-Fi et adresse du broker MQTT (à modifier ici) =====
+#define WIFI_SSID "Campus Connecte"
+#define WIFI_MOT_DE_PASSE "2027@#ensaj"
+#define MQTT_SERVEUR "100.79.104.214"   // adresse IPv4 du PC sur ce Wi-Fi (ipconfig)
 
 const char* ssid = WIFI_SSID;
 const char* motdepasse = WIFI_MOT_DE_PASSE;

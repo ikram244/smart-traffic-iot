@@ -1,0 +1,14 @@
+[theme]
+base = "dark"
+primaryColor = "#4fa3ff"
+backgroundColor = "#0e1116"
+secondaryBackgroundColor = "#171c24"
+textColor = "#e8edf2"
+font = "sans serif"
+
+[client]
+toolbarMode = "minimal"
+
+[server]
+maxMessageSize = 300
+enableStaticServing = true

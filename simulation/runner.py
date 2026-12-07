@@ -26,6 +26,9 @@ from simulation.video_demand import VideoDemand
 def make_controller(kind: str, cfg: AppConfig):
     if kind == "fixed":
         return FixedTimeController(25.0, cfg.controller)
+    if kind == "ai":
+        from controller.ai_controller import AIController
+        return AIController(cfg.controller)
     return AdaptiveController(cfg.controller)
 
 
@@ -148,6 +151,12 @@ class SimulationRunner:
         self.core = SimulationCore(net_file, tls_id, cfg, workdir, controller_kind, self.esp32,
                                    video_records=video_records, bus=self.bus)
         self.remote_events: deque = deque(maxlen=50)
+        # jumeau vu en 3D : centre du carrefour (coordonnées SUMO) pour exporter les véhicules proches
+        try:
+            import sumolib
+            self._twin_center = sumolib.net.readNet(str(net_file)).getNode(tls_id).getCoord()
+        except Exception:
+            self._twin_center = None
         if self.bus:
             from iot import topics as T
             self.bus.subscribe(T.COMMANDS, self._on_command)
@@ -237,6 +246,18 @@ class SimulationRunner:
         if n % 2 == 0:
             b.publish(T.QOS, b.qos.snapshot())
 
+    def _export_twin(self, row: dict) -> None:
+        """État du jumeau pour la vue 3D (static/jumeau.json). Jamais bloquant pour la simulation."""
+        if self._twin_center is None:
+            return
+        try:
+            from simulation.twin_export import live_state, write_state
+            d = self.core.demand
+            write_state(live_state(self.core.conn, self._twin_center, 140.0, row, self.controller_kind,
+                                   d.pedestrians if d else 0))
+        except Exception:
+            pass
+
     # --- thread ---------------------------------------------------------------
     def _loop(self) -> None:
         sim = self.cfg.sim
@@ -250,6 +271,7 @@ class SimulationRunner:
                 t0 = time.time()
                 with self.lock:
                     row = self.core.step()
+                    self._export_twin(row)
                 self._publish(row)
                 with self.lock:
                     self.history.append(row)

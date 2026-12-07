@@ -1,0 +1,10 @@
+{
+  "frame_size": [1280, 720],
+  "image_points": [[500, 275], [815, 275], [815, 455], [500, 455]],
+  "ground_points": [[0, 10.3], [18, 10.3], [18, 0], [0, 0]],
+  "extent": [-28, 44, -15, 26],
+  "center": [9, 5.15],
+  "roads": {"ns": [0, 18], "eo": [0, 10.3], "note": "vue de drone verticale, environ 17,5 px par mètre"},
+  "lights": [{"axis": "B", "x": -1.5, "y": 11.8, "angle": 180}, {"axis": "B", "x": 19.5, "y": -1.5, "angle": 0},
+             {"axis": "A", "x": -1.5, "y": -1.5, "angle": 90}, {"axis": "A", "x": 19.5, "y": 11.8, "angle": 270}]
+}
