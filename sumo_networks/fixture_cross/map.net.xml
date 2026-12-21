@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<!-- generated on 2026-11-29T20:10:04.778877+00:00 by Eclipse SUMO netconvert 1.28.0
+<!-- generated on 2026-12-13T16:42:15.813929+00:00 by Eclipse SUMO netconvert 1.29.0
 <netconvertConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/netconvertConfiguration.xsd">
 
     <input>
-        <osm-files value="C:\Users\Huawei\Desktop\smart-traffic-two-directions_COMPLET\smart-traffic-two-directions\sumo_networks\fixture_cross\map.osm"/>
+        <osm-files value="C:\Users\ikram\Documents\smart-traffic-iot\sumo_networks\fixture_cross\map.osm"/>
     </input>
 
     <output>
-        <output-file value="C:\Users\Huawei\Desktop\smart-traffic-two-directions_COMPLET\smart-traffic-two-directions\sumo_networks\fixture_cross\map.net.xml"/>
+        <output-file value="C:\Users\ikram\Documents\smart-traffic-iot\sumo_networks\fixture_cross\map.net.xml"/>
     </output>
 
     <projection>

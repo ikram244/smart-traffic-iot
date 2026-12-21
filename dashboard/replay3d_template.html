@@ -14,6 +14,12 @@
   #controls button:hover { background: #36424f; }
   #prog { flex: 1; min-width: 140px; height: 6px; background: #2b3440; border-radius: 3px; overflow: hidden; }
   #progbar { height: 100%; width: 0; background: #4fa3ff; }
+  #startbox { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 20; background: rgba(18,22,28,.94);
+              border: 1px solid #3a4656; border-radius: 12px; padding: 16px 20px; color: #e8edf2; min-width: 340px; text-align: center; }
+  #startbox h4 { margin: 0 0 8px; font-size: 15px; }
+  #startbox input[type=range] { width: 100%; margin: 8px 0; }
+  #go { background: linear-gradient(90deg,#2f80ed,#21b0a0); color: #fff; border: 0; border-radius: 8px; padding: 8px 18px; font-size: 14px; cursor: pointer; }
+  #restart { margin-left: 6px; }
   #info { left: 12px; top: 12px; max-width: 270px; line-height: 1.45; }
   #info.closed #infobody { display: none; }
   #info h3 { margin: 0; font-size: 13px; font-weight: 600; cursor: pointer; }
@@ -66,20 +72,26 @@
     <div>Rue <span id="lb_r" class="lamp"></span><span id="lb_y" class="lamp"></span><span id="lb_g" class="lamp"></span></div>
     <div title="phase piétons exclusive (tous les véhicules au rouge)">🚶 exclusif <span id="lp" class="lamp"></span></div>
   </div>
+  <div id="sync" style="margin-top:6px;max-width:330px;padding:4px 6px;border-radius:6px;font-weight:600"></div>
   <div id="phase" style="margin-top:5px;max-width:330px"></div>
   <div id="why" class="muted" style="margin-top:3px;max-width:330px"></div>
   <div id="queues" class="muted" style="margin-top:5px"></div>
   <div id="kpi" style="margin-top:5px"></div>
 </div>
 <div id="vidwrap"><video id="vid" muted playsinline preload="auto"></video><div id="vidlabel">📹 Vidéo réelle</div><div id="vidend"></div></div>
+<div id="startbox" style="display:none"><h4>🎬 Jumeau synchronisé avec la vidéo</h4>
+  <div class="muted">Choisissez le moment de départ de la vidéo, puis démarrez : la vidéo et la simulation partent ensemble.</div>
+  <input id="startAt" type="range" min="0" max="10" step="0.5" value="0"><div>Départ à <b id="startLbl">0.0 s</b></div>
+  <div style="margin-top:10px"><button id="go">▶ Démarrer vidéo + simulation</button></div></div>
 <div id="train" class="panel" style="display:none"><div id="traintxt">L'IA apprend à gérer ce carrefour…</div><div id="trainbar"><div id="trainfill"></div></div></div>
 <div id="controls" class="panel">
-  <button id="play">⏸ Pause</button>
+  <button id="play">⏸ Pause</button><button id="restart" title="Choisir un nouveau moment de départ">⏮ Départ</button>
   <select id="speed"><option value="0.5">x0,5</option><option value="1" selected>x1</option><option value="2">x2</option><option value="4">x4</option><option value="8">x8</option></select>
   <label>feux : <select id="ctrl"><option value="ia" selected>IA (apprentissage)</option><option value="regles">règles adaptatives</option><option value="fixe">cycle fixe</option></select></label>
   <label>scénario répété toutes les <select id="period"><option value="video">durée vidéo</option><option value="20">20 s</option><option value="30">30 s</option><option value="60">1 min</option><option value="420">7 min</option></select></label>
   <div id="prog"><div id="progbar"></div></div>
   <span id="clock" class="muted" style="min-width:150px"></span>
+  <select id="syncmode" title="Jumeau synchronisé : pendant la partie filmée, chaque véhicule et piéton de la 3D est à la position mesurée par YOLO au même instant ; ensuite le jumeau continue seul avec les feux choisis"><option value="miroir" selected>🎯 jumeau synchronisé</option><option value="off">scénario simulé seul</option></select>
   <select id="vmode"><option value="split">📹 vidéo à côté</option><option value="pip">📹 vidéo incrustée</option><option value="off">📹 masquer la vidéo</option></select>
   <select id="cam"><option value="drone">vue drone</option><option value="dessus">vue de dessus</option><option value="nord">rue (nord)</option><option value="video">vue caméra</option><option value="rue">vue piéton</option></select>
 </div>
@@ -88,6 +100,8 @@
 <script id="vidsrc" type="text/plain">__VIDEO__</script>
 <script type="module">
 import * as THREE from "three";
+// page créée dans un onglet Streamlit encore caché : taille nulle -> on attend qu'elle soit visible
+while (!(innerWidth > 0 && innerHeight > 0)) await new Promise(r => setTimeout(r, 200));
 const { OrbitControls } = await import(window.__ORBIT_URL);
 const $ = id => document.getElementById(id);
 
@@ -677,19 +691,38 @@ function renderInfo() {
 }
 $("infotoggle").onclick = () => { const i = $("info"); i.classList.toggle("closed"); $("infotoggle").textContent = i.classList.contains("closed") ? "ℹ️ Scénario et IA ▸" : "ℹ️ Scénario et IA ▾"; };
 
+// vue de dessus orientée comme la vidéo (si la vidéo est filmée du dessus, ex. drone)
+function camCalib() {
+  let H = null;
+  try { if (CAL.image_points && CAL.ground_points) H = homography(CAL.ground_points, CAL.image_points); } catch (e) { H = null; }
+  if (!H) return null;
+  const im = (x, y) => { const w = H[6] * x + H[7] * y + 1; return [(H[0] * x + H[1] * y + H[2]) / w, (H[3] * x + H[4] * y + H[5]) / w]; };
+  const o = im(MX, MY), a = im(MX + 1, MY), b = im(MX, MY + 1);
+  const ax = [a[0] - o[0], a[1] - o[1]], by = [b[0] - o[0], b[1] - o[1]], det = ax[0] * by[1] - ax[1] * by[0];
+  let u = [by[0] / det, -ax[0] / det]; const n = Math.hypot(u[0], u[1]) || 1; u = [u[0] / n, u[1] / n];   // direction au sol = "haut" de l'image
+  const topDown = Math.hypot(H[6], H[7]) < 0.01;
+  const span = Math.max(EXT[1] - EXT[0], EXT[3] - EXT[2]);
+  return { u, topDown, h: Math.max(60, span * 0.75) };
+}
+const CC = camCalib();
 function setCam(kind) {
   let tgt = P(MX, MY, 0);
-  if (kind === "dessus") camera.position.copy(P(MX, MY - 0.01, 120));
+  if (kind === "dessus") {
+    if (CC && CC.topDown) camera.position.copy(P(MX - CC.u[0] * 0.01, MY - CC.u[1] * 0.01, CC.h));
+    else camera.position.copy(P(MX, MY - 0.01, 120));
+  }
   else if (kind === "video") { camera.position.copy(P(CX, EXT[2] - 6, 14)); tgt = P(CX, CY + 8, 0); }
   else if (kind === "nord") camera.position.copy(P(MX + 14, CY + 90, 22));
   else if (kind === "rue") { camera.position.copy(P(X0 - 2.5, Y0 - 16, 1.7)); tgt = P(MX, MY + 10, 1.5); }
   else camera.position.copy(P(MX - 38, MY - 52, 48));
   controls.target.copy(tgt); controls.update();
 }
-setCam("drone");
+if (CC && CC.topDown) { $("cam").value = "dessus"; setCam("dessus"); } else setCam("drone");
 $("cam").onchange = e => setCam(e.target.value);
 
-let W = null, ctrl = null, tg = 0, playing = true, last = performance.now(), ready = false;
+let W = null, ctrl = null, tg = 0, playing = false, last = performance.now(), ready = false, C0 = 0;
+const locNow = () => W ? (((W.t - C0) % W.period) + W.period) % W.period : 0;   // temps dans le scénario (= temps vidéo)
+const cycNow = () => W ? Math.max(0, Math.floor((W.t - C0) / W.period)) : 0;
 const EVAL_SECS = 300;
 $("period").value = DUR >= 30 ? "video" : "30";
 function startLive() {
@@ -704,8 +737,20 @@ function resetScene() {
   if (W) { for (const a of W.veh) RENDER.free(a); for (const q of W.ped) RENDER.free(q); }
   startLive();
 }
-$("ctrl").onchange = resetScene; $("period").onchange = () => { resetScene(); runComparison(); };
-$("play").onclick = () => { playing = !playing; $("play").textContent = playing ? "⏸ Pause" : "▶ Lecture"; };
+$("ctrl").onchange = () => { const l = locNow(); resetScene(); C0 = W.t - l; }; $("period").onchange = () => { resetScene(); C0 = W.t; runComparison(); };
+$("play").onclick = () => { if ($("startbox").style.display !== "none") return; playing = !playing; $("play").textContent = playing ? "⏸ Pause" : "▶ Lecture"; };
+// départ choisi par l'utilisateur : la vidéo est figée sur ce moment ; « Démarrer » lance vidéo + simulation ensemble
+function showStart() {
+  playing = false; $("play").textContent = "⏸ Pause";
+  const sa = $("startAt"); sa.max = Math.max(0, Math.floor(DUR - 1)); $("startbox").style.display = "block";
+  if (W) C0 = W.t - parseFloat(sa.value);
+}
+$("startAt").oninput = e => { $("startLbl").textContent = `${parseFloat(e.target.value).toFixed(1)} s / ${DUR.toFixed(1)} s`; if (W) C0 = W.t - parseFloat(e.target.value); };
+$("go").onclick = () => {
+  resetScene(); C0 = W.t - parseFloat($("startAt").value);
+  $("startbox").style.display = "none"; playing = true; last = performance.now();
+};
+$("restart").onclick = showStart;
 
 // entraînement de l'IA : méthode de l'entropie croisée (par petits morceaux pour ne pas figer la page)
 const ITERS = 5, POP = 8, ELITE = 3, TRAIN_CASES = [30, 60];
@@ -781,6 +826,7 @@ function setVMode(m) { document.body.classList.remove("split", "pip"); if (hasVi
 if (!hasVideo) $("vmode").style.display = "none";
 $("vmode").onchange = e => setVMode(e.target.value);
 setVMode("split");
+const syncGaps = [];
 function syncVideo(loc, speed) {
   if (!hasVideo) return;
   const filmed = loc < DUR;
@@ -793,8 +839,214 @@ function syncVideo(loc, speed) {
   const target = Math.min(loc, (vid.duration || DUR) - 0.05);
   if (!playing) { if (!vid.paused) vid.pause(); if (Math.abs(vid.currentTime - target) > 0.2) vid.currentTime = target; return; }
   vid.playbackRate = Math.min(4, speed);
-  if (Math.abs(vid.currentTime - target) > 0.35) vid.currentTime = target;
+  const gap = Math.abs(vid.currentTime - target);
+  if (!vid.seeking && !vid.paused) { syncGaps.push([performance.now(), gap]); }
+  const nowMs = performance.now(); while (syncGaps.length && nowMs - syncGaps[0][0] > 5000) syncGaps.shift();
+  const gmax = syncGaps.reduce((m, g) => Math.max(m, g[1]), 0);
+  $("vidlabel").textContent = `📹 Vidéo réelle · écart vidéo ↔ simulation : ${gap.toFixed(2)} s (max 5 s : ${gmax.toFixed(2)} s ≤ 1 s ${gmax <= 1 ? "✅" : "⚠️"})`;
+  if (gap > 1.5) vid.currentTime = target;           // gros décalage seulement (début de cycle, retour) : on recale
   if (vid.paused) vid.play().catch(() => {});
+}
+
+
+// ======================= 8. jumeau synchronisé : miroir de la vidéo =======================
+// Phase 1 (partie filmée) : chaque objet suivi par YOLO + ByteTrack est placé à sa position mesurée (mètres au sol),
+// au même instant que la vidéo -> même voiture, même trajet, même moment. Phase 2 : le jumeau prend le relais
+// et applique les feux (IA, règles ou cycle fixe) au scénario tiré de la vidéo.
+// Pistes YOLO + ByteTrack -> objets du miroir. Une voiture peut perdre son numéro de suivi en route
+// (occlusion, détection manquée) : on RECOUD les morceaux d'un même trajet, puis on prolonge un peu
+// une piste qui s'arrête au milieu de l'image (la voiture continue sur sa lancée), pour ne rien voir disparaître.
+// Données de référence (ex. FLUID) : le sol est l'image réelle du carrefour (vue de dessus recalée en mètres),
+// à la place du carrefour « type » : les véhicules roulent exactement sur les vraies voies.
+if (CAL.sol_reel && DATA.sol) {
+  for (const o of scene.children.slice()) if (!o.isLight && !o.isCamera) o.visible = false;
+  const tex = new THREE.TextureLoader().load("data:image/png;base64," + DATA.sol);
+  if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+  const gw = EXT[1] - EXT[0], gh = EXT[3] - EXT[2];
+  const gm = new THREE.Mesh(new THREE.PlaneGeometry(gw, gh), new THREE.MeshBasicMaterial({ map: tex }));
+  gm.rotation.x = -Math.PI / 2; gm.position.copy(P((EXT[0] + EXT[1]) / 2, (EXT[2] + EXT[3]) / 2, 0.03)); scene.add(gm);
+  scene.fog = null; scene.background = new THREE.Color(0x1b1f24);
+}
+// état réel des feux (données de référence) : 'G' vert, 'y' orange, 'r' rouge, pour un sens et un mouvement
+function realLight(dirs, turn, t) {
+  if (!CAL.signaux) return null;
+  for (const [d, tu, b, e, st] of CAL.signaux) if (dirs.includes(d) && tu === turn && t >= b && t < e) return st === "G" ? "green" : st === "y" ? "yellow" : "red";
+  return null;
+}
+const MIR = (() => {
+  let H0 = null; try { if (CAL.image_points && CAL.ground_points) H0 = homography(CAL.ground_points, CAL.image_points); } catch (e) { H0 = null; }
+  const FW0 = (CAL.frame_size || [1280, 720])[0], FH0 = (CAL.frame_size || [1280, 720])[1];
+  const inFrame = (x, y, m = 25) => { if (!H0) return true; const w = H0[6] * x + H0[7] * y + 1, u = (H0[0] * x + H0[1] * y + H0[2]) / w, v = (H0[3] * x + H0[4] * y + H0[5]) / w;
+    return u > m && u < FW0 - m && v > m && v < FH0 - m; };
+  const velAt = (pts, end) => {                         // vitesse (m/s) sur la dernière (ou première) demi-seconde
+    const n = pts.length; if (n < 2) return [0, 0];
+    const a = end ? pts[n - 1] : pts[0]; let b = null;
+    if (end) { for (let i = n - 2; i >= 0; i--) { b = pts[i]; if (a[0] - b[0] >= 0.5) break; } }
+    else { for (let i = 1; i < n; i++) { b = pts[i]; if (b[0] - a[0] >= 0.5) break; } }
+    const dt = Math.abs(a[0] - b[0]) || 1e-6; return end ? [(a[1] - b[1]) / dt, (a[2] - b[2]) / dt] : [(b[1] - a[1]) / dt, (b[2] - a[2]) / dt];
+  };
+  let L = T.objets.filter(o => (CAL.exact || !parkedObjs.includes(o)) && o.points && o.points.length >= 2)
+    .map(o => ({ o, pts: o.points.slice().sort((a, b) => a[0] - b[0]), mesh: null, hd: null, samples: [], colored: false }));
+  L.forEach(m => { m.t0 = m.pts[0][0]; m.t1 = m.pts[m.pts.length - 1][0]; });
+  if (CAL.exact) { L.forEach(m => { m.v0 = m.v1 = [0, 0]; m.x0 = m.x1 = m.h1 = 0; }); window.__mirStats = { pistes: T.objets.length, recousues: 0, objets: L.length, exact: true }; return L; }
+  // 1) recoudre : la fin de A et le début de B (même type, B commence <= 2 s après) sont au même endroit, compte tenu de la vitesse
+  let merged = true, nMerge = 0;
+  while (merged) {
+    merged = false;
+    const veh = L.filter(m => m.o.type !== "pieton").sort((a, b) => a.t1 - b.t1);
+    for (const A of veh) {
+      if (A.dead) continue;
+      const va = velAt(A.pts, true), ea = A.pts[A.pts.length - 1];
+      if (!inFrame(ea[1], ea[2])) continue;                       // A est sortie de l'image : trajet fini
+      let best = null, bestD = 1e9;
+      const sp = Math.hypot(va[0], va[1]), moving = sp > 1.5;
+      for (const B of veh) {
+        if (B === A || B.dead) continue;
+        const gap = B.t0 - A.t1; if (gap < -0.4 || gap > (moving ? 4.0 : 3.0)) continue;
+        const g = Math.max(0, gap), sb = B.pts[0], px = ea[1] + va[0] * g, py = ea[2] + va[1] * g;
+        const d = Math.hypot(sb[1] - px, sb[2] - py);
+        const vb = velAt(B.pts, false), spb = Math.hypot(vb[0], vb[1]);
+        if (moving && spb > 1 && (va[0] * vb[0] + va[1] * vb[1]) / (sp * spb) < 0.3) continue;   // pas la même direction
+        const lim = moving ? 3 + 2.5 * g : 2.5;
+        if (d < lim && d < bestD) { best = B; bestD = d; }
+      }
+      if (best) {
+        A.pts = A.pts.concat(best.pts.filter(p => p[0] > A.t1)); A.t1 = A.pts[A.pts.length - 1][0];
+        best.dead = true; merged = true; nMerge++;
+      }
+    }
+    L = L.filter(m => !m.dead);
+  }
+  // 2) prolonger : piste qui finit (ou commence) en pleine image alors que la voiture roule -> elle continue sur sa
+  //    lancée jusqu'au bord de l'image (max 3 s), sauf si une autre piste reprend la voiture en route (relais).
+  const extend = (m, end) => {
+    const v = end ? m.v1 : m.v0, q = end ? m.pts[m.pts.length - 1] : m.pts[0], sgn = end ? 1 : -1;
+    if (Math.hypot(v[0], v[1]) <= 1.5 || !inFrame(q[1], q[2])) return 0;
+    let x = 0; while (x < 3 && inFrame(q[1] + sgn * v[0] * (x + 0.1), q[2] + sgn * v[1] * (x + 0.1), 0)) x += 0.1;
+    for (const B of L) {
+      if (B === m || B.o.type === "pieton") continue;
+      const tb = end ? B.t0 : B.t1, dt = sgn * (tb - q[0]);
+      if (dt <= 0 || dt >= x) continue;
+      const bq = end ? B.pts[0] : B.pts[B.pts.length - 1];
+      if (Math.hypot(bq[1] - (q[1] + sgn * v[0] * dt), bq[2] - (q[2] + sgn * v[1] * dt)) < 4) { x = dt; if (end) m.relay = true; }
+    }
+    return x;
+  };
+  for (const m of L) { m.v1 = velAt(m.pts, true); m.v0 = velAt(m.pts, false); }
+  for (const m of L) { m.x1 = extend(m, true); m.x0 = Math.min(1.5, extend(m, false)); }
+  // 3) attente : une voiture perdue alors qu'elle ralentit (file au feu) reste à sa place jusqu'à 6 s,
+  //    sauf si une autre piste la reprend à cet endroit.
+  for (const m of L) {
+    m.h1 = 0; if (m.o.type === "pieton" || m.relay) continue;
+    const e = m.pts[m.pts.length - 1], fx = e[1] + m.v1[0] * m.x1, fy = e[2] + m.v1[1] * m.x1, tEnd = m.t1 + m.x1;
+    if (!inFrame(fx, fy, 40)) continue;
+    let h = 6;
+    for (const B of L) {
+      if (B === m || B.o.type === "pieton") continue;
+      const dt = B.t0 - tEnd; if (dt < -0.5 || dt >= h) continue;
+      if (Math.hypot(B.pts[0][1] - fx, B.pts[0][2] - fy) < 4) h = Math.max(0, dt);
+    }
+    m.h1 = h;
+  }
+  const vanish = L.filter(m => { const e = m.pts[m.pts.length - 1]; return m.o.type !== "pieton" && !m.relay && !(m.h1 > 0) && Math.hypot(m.v1[0], m.v1[1]) > 1.5 &&
+    inFrame(e[1] + m.v1[0] * m.x1, e[2] + m.v1[1] * m.x1, 60); }).length;
+  window.__mirStats = { pistes: T.objets.length, recousues: nMerge, objets: L.length, disparitions_en_route: vanish };
+  return L;
+})();
+function mirPosRaw(m, t) {
+  const p = m.pts;
+  if (t <= p[0][0]) { const d = Math.min(p[0][0] - t, m.x0 || 0); return [p[0][1] - m.v0[0] * d, p[0][2] - m.v0[1] * d]; }
+  for (let i = 1; i < p.length; i++) if (t <= p[i][0]) {
+    const a = p[i - 1], b = p[i], u = (t - a[0]) / Math.max(1e-6, b[0] - a[0]);
+    return [a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
+  }
+  const z = p[p.length - 1], d = Math.min(t - z[0], m.x1 || 0); return [z[1] + m.v1[0] * d, z[2] + m.v1[1] * d];
+}
+function mirPos(m, t) {          // petite moyenne glissante : enlève le tremblement des boîtes YOLO
+  let x = 0, y = 0; for (const d of [-0.2, -0.1, 0, 0.1, 0.2]) { const q = mirPosRaw(m, t + d); x += q[0]; y += q[1]; }
+  return [x / 5, y / 5];
+}
+function mirMesh(m) {
+  if (m.mesh) return m.mesh;
+  const type = m.o.type || "voiture", g = (MAKERS[type] || car)(m.o.id);
+  g.traverse(c => { if (c.isMesh) c.castShadow = true; }); g.visible = false; scene.add(g); m.mesh = g; return g;
+}
+// --- couleur réelle lue dans la vidéo (homographie sol -> image du calibrage) ---
+function homography(src, dst) {           // H tel que dst ~ H * src (4 correspondances)
+  const A = [], bv = [];
+  for (let i = 0; i < 4; i++) {
+    const [x, y] = src[i], [u, v] = dst[i];
+    A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); bv.push(u);
+    A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); bv.push(v);
+  }
+  for (let c = 0; c < 8; c++) {
+    let piv = c; for (let r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[piv][c])) piv = r;
+    [A[c], A[piv]] = [A[piv], A[c]]; [bv[c], bv[piv]] = [bv[piv], bv[c]];
+    for (let r = 0; r < 8; r++) if (r !== c) { const f = A[r][c] / A[c][c]; for (let k = c; k < 8; k++) A[r][k] -= f * A[c][k]; bv[r] -= f * bv[c]; }
+  }
+  return bv.map((v, i) => v / A[i][i]);
+}
+let HGI = null;
+try { if (CAL.image_points && CAL.ground_points) HGI = homography(CAL.ground_points, CAL.image_points); } catch (e) { HGI = null; }
+const toImg = (x, y) => { const h = HGI, w = h[6] * x + h[7] * y + 1; return [(h[0] * x + h[1] * y + h[2]) / w, (h[3] * x + h[4] * y + h[5]) / w]; };
+const FW = (CAL.frame_size || [1280, 720])[0], FH = (CAL.frame_size || [1280, 720])[1];
+const scv = document.createElement("canvas"); scv.width = 320; scv.height = Math.round(320 * FH / FW);
+const sctx = scv.getContext("2d", { willReadFrequently: true });
+let lastGrab = -1;
+function rgbHsv(r, g, b) { const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let h = 0;
+  if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return [(h * 60 + 360) % 360, mx ? d / mx : 0, mx / 255]; }
+function sampleColors(loc) {
+  if (!HGI || CAL.stabiliser || !hasVideo || vid.readyState < 2 || vid.seeking || Math.abs(vid.currentTime - loc) > 0.12) return;   // drone qui bouge : pas de lecture de couleur
+  if (Math.abs(loc - lastGrab) < 0.25) return;
+  let need = false; for (const m of MIR) if (!m.colored && m.o.type !== "pieton" && loc >= m.t0 && loc <= m.t1) { need = true; break; }
+  if (!need) return;
+  try { sctx.drawImage(vid, 0, 0, scv.width, scv.height); } catch (e) { return; }
+  lastGrab = loc; const k = scv.width / FW;
+  for (const m of MIR) {
+    if (m.colored || m.o.type === "pieton" || loc < m.t0 || loc > m.t1) continue;
+    const [x, y] = mirPos(m, loc), [u, v] = toImg(x, y), a = toImg(x - 0.9, y), b = toImg(x + 0.9, y);
+    const wpx = Math.max(12, Math.hypot(b[0] - a[0], b[1] - a[1]));            // largeur d'une voiture à cet endroit (px)
+    let x0 = Math.round((u - wpx) * k), x1 = Math.round((u + wpx) * k);
+    let y0 = Math.round((v - wpx * 0.9) * k), y1 = Math.round((v + wpx * 1.4) * k);
+    x0 = clamp(x0, 0, scv.width - 2); x1 = clamp(x1, x0 + 2, scv.width); y0 = clamp(y0, 0, scv.height - 2); y1 = clamp(y1, y0 + 2, scv.height);
+    const d = sctx.getImageData(x0, y0, x1 - x0, y1 - y0).data, col = []; let yel = 0, n = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const c = [d[i], d[i + 1], d[i + 2]], [h, sa, va] = rgbHsv(...c); n++;
+      if (h >= 25 && h <= 65 && sa > 0.45 && va > 0.25) yel++;
+      if (sa > 0.18 || va < 0.3 || va > 0.85) col.push(c);                      // évite l'asphalte gris
+    }
+    if (!n) continue;
+    const pool = col.length > n * 0.15 ? col : [];
+    pool.sort((p, q) => (p[0] + p[1] + p[2]) - (q[0] + q[1] + q[2]));
+    m.samples.push({ yel: yel / n, c: pool.length ? pool[Math.floor(pool.length / 2)] : null });
+    if (m.samples.length >= 3) applyColor(m);
+  }
+}
+function applyColor(m) {
+  m.colored = true;
+  const yel = m.samples.map(s => s.yel).sort((a, b) => a - b)[1], mesh = mirMesh(m);
+  if (yel > 0.2) {                                                            // beaucoup de jaune -> taxi
+    const vis = mesh.visible; scene.remove(mesh); m.mesh = null; m.o = Object.assign({}, m.o, { type: "taxi" });
+    const g = taxi(m.o.id); g.traverse(q => { if (q.isMesh) q.castShadow = true; }); g.visible = vis; scene.add(g); m.mesh = g; m.taxi = true; return;
+  }
+  const cs = m.samples.map(s => s.c).filter(Boolean); if (!cs.length) return;
+  const c = [0, 1, 2].map(i => cs.map(s => s[i]).sort((a, b) => a - b)[Math.floor(cs.length / 2)]);
+  const mat = M((c[0] << 16) | (c[1] << 8) | c[2]);
+  if (mesh.children[0] && mesh.children[1]) mesh.children[0].material = mesh.children[1].material = mat;
+}
+function drawMirror(loc, on, tgv) {
+  for (const m of MIR) {
+    const vis = on && loc >= m.t0 - (m.x0 || 0) - 0.05 && loc <= m.t1 + (m.x1 || 0) + (m.h1 || 0) + 0.05;
+    if (!vis) { if (m.mesh) m.mesh.visible = false; continue; }
+    const g = mirMesh(m), [x, y] = mirPos(m, loc), ped = m.o.type === "pieton";
+    const a = mirPos(m, loc - 0.4), b = mirPos(m, loc + 0.4), dx = b[0] - a[0], dy = b[1] - a[1], sp = Math.hypot(dx, dy);
+    if (sp > (ped ? 0.25 : 0.6)) m.hd = [dx, dy];
+    if (!m.hd) { const z = m.pts[m.pts.length - 1], f = m.pts[0], ex = z[1] - f[1], ey = z[2] - f[2];
+      m.hd = Math.hypot(ex, ey) > 0.5 ? [ex, ey] : (ped ? [0, 1] : towardCenter(x, y)); }
+    g.visible = true; g.position.copy(P(x, y, ped ? 0.16 : 0)); g.rotation.y = -Math.atan2(m.hd[0], m.hd[1]);
+    const lb = g.userData.limbs; if (lb) { const sw = sp > 0.25 ? Math.sin(tgv * 8 + m.o.id) * 0.55 : 0;
+      lb.legL.rotation.x = sw; lb.legR.rotation.x = -sw; lb.armL.rotation.x = -sw * 0.8; lb.armR.rotation.x = sw * 0.8; }
+  }
 }
 
 const PH_TXT = { A: "Vert avenue", B: "Vert rue", P: "🚶 Piétons (tous les véhicules au rouge)" };
@@ -802,39 +1054,54 @@ function frame(now) {
   const dt = Math.min((now - last) / 1000, 0.1); last = now;
   if (ready && playing) {
     let rem = dt * parseFloat($("speed").value);
+    // pendant la partie filmée, c'est la VIDÉO qui donne l'heure : la simulation avance exactement de ce
+    // que la vidéo a avancé (plus de saut ni d'arrêt de la vidéo, écart ~0 même si la 3D est lente)
+    if (hasVideo && vid.readyState >= 2 && !vid.seeking && !vid.ended && vid.currentTime < (vid.duration || DUR) - 0.15) {
+      const l = locNow(), adv = vid.currentTime - l;
+      if (l < DUR - 0.1 && Math.abs(adv) < 1.5 && !vid.paused) rem = Math.max(0, adv);
+    }
     while (rem > 1e-6) { const h = Math.min(rem, 0.05); tg += h; worldStep(W, h, ctrl); rem -= h; }
   }
   if (ready) {
     draw(W, tg);
-    const S = W.S, la = vehLight(S, "A"), lb = vehLight(S, "B");
+    const loc0 = locNow(), mirrorOn = $("syncmode").value === "miroir" && loc0 < DUR;
+    drawMirror(loc0, mirrorOn, tg);
+    if (mirrorOn) { for (const a of W.veh) if (a.mesh) a.mesh.visible = false; for (const q of W.ped) if (q.mesh) q.mesh.visible = false; sampleColors(loc0); }
+    const sb = $("sync");
+    if ($("syncmode").value !== "miroir") { sb.style.display = "none"; }
+    else if (mirrorOn) { sb.style.display = "block"; sb.style.background = "#123a5a";
+      sb.textContent = `🎥 Phase 1 · MIROIR synchronisé : positions réelles mesurées par ${CAL.exact ? "les chercheurs (FLUID)" : "YOLO"} (${loc0.toFixed(1)} / ${DUR.toFixed(1)} s filmées)`; }
+    else { sb.style.display = "block"; sb.style.background = "#3a2a5a";
+      sb.textContent = `🧠 Phase 2 · le jumeau prend le relais : il rejoue la demande filmée avec les feux « ${ctrl.name} »`; }
+    const S = W.S, realA = mirrorOn ? realLight(["E", "W"], "s", loc0) : null, realB = mirrorOn ? realLight(["N", "S"], "s", loc0) : null;
+    const la = mirrorOn ? realA : vehLight(S, "A"), lb = mirrorOn ? realB : vehLight(S, "B");
     setLamp(NS_AXIS === "A" ? "lb_" : "la_", la); setLamp(NS_AXIS === "A" ? "la_" : "lb_", lb);
-    $("lp").style.background = pedGreen(S) ? "#f5f5f5" : S.stage === "pclear" ? "#ffc21a" : "#ff6a00";
-    $("phase").innerHTML = `<b>${ctrl.name}</b> · ${S.stage === "green" ? PH_TXT[S.phase] : S.stage === "yellow" ? "Orange" : S.stage === "pclear" ? "Fin de traversée" : "Tout rouge (dégagement)"} · ${S.t.toFixed(0)} s`;
+    $("lp").style.background = mirrorOn ? "#333" : pedGreen(S) ? "#f5f5f5" : S.stage === "pclear" ? "#ffc21a" : "#ff6a00";
+    $("phase").innerHTML = mirrorOn ? (CAL.signaux ? "<b>Feux réels mesurés</b> (données de référence) · avenue = Est/Ouest, rue = Nord/Sud" : "Feux réels non mesurés par la caméra : affichés éteints pendant le miroir") : `<b>${ctrl.name}</b> · ${S.stage === "green" ? PH_TXT[S.phase] : S.stage === "yellow" ? "Orange" : S.stage === "pclear" ? "Fin de traversée" : "Tout rouge (dégagement)"} · ${S.t.toFixed(0)} s`;
     $("why").textContent = ctrl.why ? "Décision : " + ctrl.why : "";
     const o = observe(W);
     $("queues").innerHTML = `Files : <span class="q">N ${o.q.N}</span><span class="q">S ${o.q.S}</span><span class="q">E ${o.q.E}</span><span class="q">O ${o.q.O}</span> · piétons en attente ${o.pw}`;
     const st = W.stats;
     $("kpi").innerHTML = `🚗 ${W.veh.length} · 🚶 ${W.ped.length} · attente moy. ${st.vn ? (st.vw / st.vn).toFixed(1) : "–"} s (véh.) / ${st.pn ? (st.pw / st.pn).toFixed(1) : "–"} s (piét.)`;
-    let k = 0; while (k + 1 < W.bases.length && W.bases[k + 1] <= W.t) k++;
-    const loc = W.t - (W.bases[k] || 0);
+    const k = cycNow(), loc = locNow();
     $("clock").textContent = `cycle ${k + 1} du scénario · ${Math.min(loc, W.period).toFixed(0)} / ${W.period.toFixed(0)} s`;
     $("progbar").style.width = `${Math.min(1, loc / W.period) * 100}%`;
     syncVideo(loc, parseFloat($("speed").value));
     for (const hd of heads) {
       const stt = hd.L.axis === "A" ? la : lb;
       for (const c of ["red", "yellow", "green"]) {
-        const on = c === stt;
+        const on = !mirrorOn && c === stt;
         hd.lamps[c].color.setHex(on ? lampMats[c][1] : lampMats[c][0]);
         hd.lamps[c].emissive.setHex(on ? lampMats[c][1] : 0x000000); hd.lamps[c].emissiveIntensity = on ? 1.2 : 0;
       }
-      hd.pm.emissive.setHex(pedGreen(S) ? 0xffffff : 0xff6a00); hd.pm.emissiveIntensity = 0.9;
+      hd.pm.emissive.setHex(mirrorOn ? 0x000000 : pedGreen(S) ? 0xffffff : 0xff6a00); hd.pm.emissiveIntensity = 0.9;
     }
   }
   resize(); controls.update(); renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-train(() => { runComparison(); startLive(); ready = true; });
+train(() => { runComparison(); startLive(); ready = true; $("startLbl").textContent = `0.0 s / ${DUR.toFixed(1)} s`; showStart(); });
 </script>
 </body>
 </html>

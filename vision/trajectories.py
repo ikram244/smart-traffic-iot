@@ -146,6 +146,51 @@ def classify_track(tid, kind: str, pts: list, center) -> dict | None:
     return o
 
 
+_STAB_MOG = {}
+
+
+def _stab_motion(small, H_ref, ww: int, wh: int):
+    """Détection par mouvement sur l'image recalée (drone qui bouge) : fond MOG2 lent (les voitures arrêtées
+    au feu restent visibles un moment), bords noirs de la recalage ignorés, petits objets acceptés."""
+    import cv2
+    import numpy as np
+    from vision.detector import Detection, VEHICLE
+    st = _STAB_MOG.setdefault((ww, wh), {"mog": cv2.createBackgroundSubtractorMOG2(history=600, varThreshold=30, detectShadows=True), "n": 0})
+    ref = cv2.warpPerspective(small, H_ref, (ww, wh))
+    valid = cv2.warpPerspective(np.full((wh, ww), 255, np.uint8), H_ref, (ww, wh))
+    valid = cv2.erode(valid, np.ones((25, 25), np.uint8))
+    st["n"] += 1
+    fg = st["mog"].apply(ref, learningRate=0.004 if st["n"] > 10 else -1)
+    if st["n"] <= 10:
+        return []
+    _, fg = cv2.threshold(fg, 200, 255, cv2.THRESH_BINARY)
+    fg = cv2.bitwise_and(fg, valid)
+    fg = cv2.morphologyEx(fg, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    fg = cv2.morphologyEx(fg, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8), iterations=2)
+    out = []
+    for c in cv2.findContours(fg, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)[0]:
+        a = cv2.contourArea(c)
+        if a < 120 or a > 6000:
+            continue
+        x, y, w, h = cv2.boundingRect(c)
+        if max(w, h) > 6 * min(w, h):
+            continue
+        out.append(Detection(VEHICLE, (x, y, x + w, y + h), 1.0, "mouvement"))
+    return out
+
+
+def _is_topdown(calib_dict: dict) -> bool:
+    """Vrai si le calibrage décrit une vue de dessus (drone) : homographie sol -> image presque affine."""
+    try:
+        import numpy as np
+        import cv2
+        H = cv2.getPerspectiveTransform(np.float32(calib_dict["ground_points"]), np.float32(calib_dict["image_points"]))
+        H = H / H[2, 2]
+        return float(np.hypot(H[2, 0], H[2, 1])) < 0.01
+    except (KeyError, TypeError, ValueError, ImportError):
+        return False
+
+
 def extract_trajectories(video: Path, detector: str = "auto", fps: float = 15.0, work_width: int = 1280,
                          progress: Callable[[float], None] | None = None) -> dict:
     import cv2
@@ -162,8 +207,22 @@ def extract_trajectories(video: Path, detector: str = "auto", fps: float = 15.0,
     cp = calib_path_for(video)
     calib_dict = json.loads(cp.read_text(encoding="utf-8")) if cp.exists() else default_calibration(ww, wh)
     calib = Calibration(calib_dict, (ww, wh))
+    # vue de dessus (drone) : petits véhicules -> image agrandie, seuils plus bas, point = centre de la boîte
+    topdown = _is_topdown(calib_dict)
+    imgsz, conf = (1920, 0.1) if topdown else (960, 0.25)
+    tracker = str(Path(__file__).with_name("bytetrack_drone.yaml")) if topdown else "bytetrack.yaml"
+    if topdown:
+        fps = min(fps, 10.0)
+    # drone qui bouge / zoome ("stabiliser": true dans le calibrage) : chaque image est recalée sur la 1re
+    # (points ORB du décor + RANSAC), pour que les positions au sol restent justes pendant le mouvement.
+    stab = bool(calib_dict.get("stabiliser"))
+    orb = cv2.ORB_create(3000) if stab else None
+    bfm = cv2.BFMatcher(cv2.NORM_HAMMING) if stab else None
+    stab_prev, H_acc = None, None
     stride = max(1, round(src_fps / fps))
     use_yolo = detector == "yolo" or (detector == "auto" and yolo_available())
+    if calib_dict.get("detecteur") == "mouvement":      # vue de dessus où YOLO (entraîné vu de la rue) se trompe
+        use_yolo = False
     tracks: dict[int, dict] = defaultdict(lambda: {"types": Counter(), "pts": []})
     frames_for_bg = []
     if use_yolo:
@@ -185,26 +244,59 @@ def extract_trajectories(video: Path, detector: str = "auto", fps: float = 15.0,
             continue
         t = (idx - 1) / src_fps
         small = cv2.resize(frame, (ww, wh))
+        H_ref = None
+        if stab:
+            g = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+            kp, de = orb.detectAndCompute(g, None)
+            if stab_prev is None or de is None:
+                H_acc = np.eye(3)
+            else:
+                pk, pd = stab_prev
+                good = [a for a, b in (m for m in bfm.knnMatch(de, pd, k=2) if len(m) == 2) if a.distance < 0.75 * b.distance]
+                if len(good) >= 12:
+                    Hs, _ = cv2.findHomography(np.float32([kp[a.queryIdx].pt for a in good]),
+                                               np.float32([pk[a.trainIdx].pt for a in good]), cv2.RANSAC, 3.0)
+                    if Hs is not None:
+                        H_acc = H_acc @ Hs
+            if de is not None:
+                stab_prev = (kp, de)
+            H_ref = H_acc
         if len(frames_for_bg) < 60 and (idx // stride) % 3 == 0:
-            frames_for_bg.append(small)
+            frames_for_bg.append(small if H_ref is None else cv2.warpPerspective(small, H_ref, (ww, wh)))
         if use_yolo:
-            res = model.track(small, persist=True, tracker="bytetrack.yaml", classes=list(_COCO), conf=0.25,
-                              imgsz=960, verbose=False)[0]
+            res = model.track(small, persist=True, tracker=tracker, classes=list(_COCO), conf=conf,
+                              imgsz=imgsz, verbose=False)[0]
             if res.boxes is not None and res.boxes.id is not None:
                 for b, tid in zip(res.boxes, res.boxes.id.int().tolist()):
                     cls = int(b.cls[0])
                     x1, y1, x2, y2 = b.xyxy[0].tolist()
                     kind = _COCO.get(cls, "voiture")
-                    foot = ((x1 + x2) / 2, y2 if kind == "pieton" else y1 + 0.85 * (y2 - y1))
+                    foot = ((x1 + x2) / 2, (y1 + y2) / 2 if topdown else (y2 if kind == "pieton" else y1 + 0.85 * (y2 - y1)))
+                    if H_ref is not None:
+                        q = H_ref @ [foot[0], foot[1], 1.0]
+                        foot = (q[0] / q[2], q[1] / q[2])
                     g = calib.to_ground(*foot)
                     if g:
                         tr = tracks[tid]
                         tr["types"][kind] += 1
                         tr["pts"].append([round(t, 3), round(g[0], 2), round(g[1], 2)])
         else:
-            for tr_ in ct.update(md.detect(small), t):
+            if stab:                                   # mouvement mesuré dans l'image recalée sur la 1re
+                dets = _stab_motion(small, H_ref, ww, wh)
+                H_ref = None
+            else:
+                dets = md.detect(small)
+            for tr_ in ct.update(dets, t):
                 x1, y1, x2, y2 = tr_.det.box
-                g = calib.to_ground((x1 + x2) / 2, y1 + 0.85 * (y2 - y1))
+                fx, fy = (x1 + x2) / 2, ((y1 + y2) / 2 if topdown else y1 + 0.85 * (y2 - y1))
+                if H_ref is not None:
+                    q = H_ref @ [fx, fy, 1.0]
+                    fx, fy = q[0] / q[2], q[1] / q[2]
+                g = calib.to_ground(fx, fy)
+                if g and stab and "roads" in calib_dict:   # vue de dessus : on ne garde que ce qui est sur la chaussée
+                    (xa, xb), (ya, yb) = calib_dict["roads"]["ns"], calib_dict["roads"]["eo"]
+                    if not (xa - 2 <= g[0] <= xb + 2 or ya - 2 <= g[1] <= yb + 2):
+                        g = None
                 if g:
                     tr = tracks[tr_.id]
                     tr["types"]["voiture"] += 1
@@ -231,6 +323,7 @@ def extract_trajectories(video: Path, detector: str = "auto", fps: float = 15.0,
         cv2.imwrite(str(out_dir / "sol.png"), calib.ground_image(bg))
     data = {"video": video.name, "detecteur": det_name, "duree_s": round(duration, 2),
             "calibrage": {k: calib_dict.get(k) for k in ("extent", "center", "lights", "roads")}
+            | {k: calib_dict[k] for k in ("image_points", "ground_points", "frame_size", "stabiliser") if k in calib_dict}
             | {"approximatif": bool(calib_dict.get("approximatif")), "px_par_m": PX_PER_M},
             "resume": summarize(objects),
             "objets": objects}

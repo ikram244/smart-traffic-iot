@@ -18,7 +18,8 @@ VIDEO_EXT = (".mp4", ".avi", ".mov", ".mkv")
 def list_videos() -> list[Path]:
     if not VIDEOS_DIR.exists():
         return []
-    return sorted(p for p in VIDEOS_DIR.iterdir() if p.suffix.lower() in VIDEO_EXT and not p.stem.endswith("_annotee"))
+    return sorted(p for p in VIDEOS_DIR.iterdir() if p.suffix.lower() in VIDEO_EXT and not p.stem.endswith("_annotee")
+                  and not p.name.lower().endswith(".web.mp4"))   # copie légère pour l'affichage seulement
 
 
 def counts_csv_for(video: Path) -> Path:

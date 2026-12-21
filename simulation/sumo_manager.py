@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import itertools
 import os
+import time
 from pathlib import Path
 
 import traci
@@ -36,7 +37,8 @@ class SumoManager:
         self.view_3d = view_3d
         self.tripinfo = tripinfo
 
-        self.label = f"sumo{next(_labels)}"
+        # nom unique (même si Streamlit recharge ce module, le compteur repart à 1)
+        self.label = f"sumo{next(_labels)}_{time.time_ns()}"
         self.conn = None
 
     def command(self) -> list[str]:
@@ -53,14 +55,17 @@ class SumoManager:
         ]
 
         # IMPORTANT :
-        # Ne pas ajouter --start true.
-        # Python doit être le seul à faire avancer la simulation
+        # Sans fenêtre : pas de --start. Python fait avancer la simulation
         # grâce aux appels TraCI simulationStep().
 
         if not self.gui:
             cmd += ["--quit-on-end", "true"]
-        elif self.view_3d:
-            cmd += ["--osg-view", "true"]      # vue 3D OpenSceneGraph (SUMO « extra » uniquement)
+        else:
+            # fenêtre SUMO : démarre seule (plus besoin de cliquer ▶) ; c'est toujours Python
+            # qui fait avancer la simulation pas à pas avec TraCI
+            cmd += ["--start", "true"]
+            if self.view_3d:
+                cmd += ["--osg-view", "true"]  # vue 3D OpenSceneGraph (SUMO « extra » uniquement)
 
         if self.tripinfo:
             cmd += ["--tripinfo-output", str(self.tripinfo)]

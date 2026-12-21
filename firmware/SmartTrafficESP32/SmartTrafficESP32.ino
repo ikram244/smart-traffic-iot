@@ -3,9 +3,9 @@
 #include <PubSubClient.h>   // Arduino IDE : Outils > Gérer les bibliothèques > « PubSubClient » (Nick O'Leary)
 
 // ===== Wi-Fi et adresse du broker MQTT (à modifier ici) =====
-#define WIFI_SSID "Campus Connecte"
-#define WIFI_MOT_DE_PASSE "2027@#ensaj"
-#define MQTT_SERVEUR "100.79.104.214"   // adresse IPv4 du PC sur ce Wi-Fi (ipconfig)
+#define WIFI_SSID "NOM_DU_WIFI"
+#define WIFI_MOT_DE_PASSE "MOT_DE_PASSE"
+#define MQTT_SERVEUR "192.168.1.10"   // adresse IPv4 du PC sur ce Wi-Fi (ipconfig)
 
 const char* ssid = WIFI_SSID;
 const char* motdepasse = WIFI_MOT_DE_PASSE;

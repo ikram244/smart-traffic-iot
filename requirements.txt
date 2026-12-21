@@ -8,6 +8,7 @@ requests>=2.31
 eclipse-sumo>=1.20
 traci>=1.20
 sumolib>=1.20
+pyproj>=3.6        # conversion GPS <-> SUMO (carte OSM)
 # IoT : client MQTT (le broker est Mosquitto, installé à part)
 paho-mqtt>=2.0
 # Vision : lecture vidéo, dessin des zones, détection de mouvement

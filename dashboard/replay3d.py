@@ -42,6 +42,16 @@ def controller_timeline(counts: list[dict], seconds: int = 180, cfg: ControllerC
 def build_html(video: Path) -> str:
     out = output_dir_for(video)
     traj = json.loads((out / "trajectoires.json").read_text(encoding="utf-8"))
+    # homographie sol <-> image (pour lire la vraie couleur des véhicules dans la vidéo, jumeau synchronisé)
+    calib_file = Path(video).with_suffix(".calib.json")
+    if calib_file.exists():
+        try:
+            cal = json.loads(calib_file.read_text(encoding="utf-8"))
+            for k in ("image_points", "ground_points", "frame_size", "stabiliser"):
+                if k in cal and k not in traj.get("calibrage", {}):
+                    traj.setdefault("calibrage", {})[k] = cal[k]
+        except (OSError, ValueError):
+            pass
     sol = base64.b64encode((out / "sol.png").read_bytes()).decode() if (out / "sol.png").exists() else ""
     counts = load_counts(out / "comptages.csv") if (out / "comptages.csv").exists() else []
     mime = {".webm": "video/webm", ".mov": "video/quicktime"}.get(Path(video).suffix.lower(), "video/mp4")
@@ -52,7 +62,10 @@ def build_html(video: Path) -> str:
     html = html.replace("__ORBIT__", _b64(VENDOR / "OrbitControls.js"))
     # la vraie vidéo, incluse dans la page pour l'afficher à côté de la 3D (si elle n'est pas trop lourde)
     video = Path(video)
-    vid = _b64(video) if Path(video).exists() and Path(video).stat().st_size <= MAX_VIDEO_BYTES else ""
+    # version légère pour le navigateur si elle existe (videos/<nom>.web.mp4), sinon la vidéo d'origine
+    web = video.with_name(video.stem + ".web.mp4")
+    shown = web if web.exists() else video
+    vid = _b64(shown) if shown.exists() and shown.stat().st_size <= MAX_VIDEO_BYTES else ""
     html = html.replace("__VIDEO__", vid)
     return html.replace("__DATA__", payload)
 

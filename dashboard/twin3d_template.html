@@ -59,6 +59,8 @@
 <script id="vidsrc" type="text/plain">__VIDEO__</script>
 <script type="module">
 import * as THREE from "three";
+// page créée dans un onglet Streamlit encore caché : taille nulle -> on attend qu'elle soit visible
+while (!(innerWidth > 0 && innerHeight > 0)) await new Promise(r => setTimeout(r, 200));
 const { OrbitControls } = await import(window.__ORBIT_URL);
 const $ = id => document.getElementById(id);
 const DATA = JSON.parse($("data").textContent), G = DATA.geo;

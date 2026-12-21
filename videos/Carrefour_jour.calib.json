@@ -1,0 +1,92 @@
+{
+ "frame_size": [
+  1280,
+  720
+ ],
+ "stabiliser": true,
+ "note": "Vue de drone de jour (dessus), le drone descend pendant la video : chaque image est recalee sur la 1re. Coins de la place entre les passages pietons (image 1) -> sol en metres. x = Est, y = Nord.",
+ "image_points": [
+  [
+   515,
+   262
+  ],
+  [
+   775,
+   262
+  ],
+  [
+   775,
+   458
+  ],
+  [
+   515,
+   458
+  ]
+ ],
+ "ground_points": [
+  [
+   0,
+   30.0
+  ],
+  [
+   40.0,
+   30.0
+  ],
+  [
+   40.0,
+   0
+  ],
+  [
+   0,
+   0
+  ]
+ ],
+ "extent": [
+  -80.0,
+  118.0,
+  -41.0,
+  71.0
+ ],
+ "center": [
+  20.0,
+  15.0
+ ],
+ "lights": [
+  {
+   "axis": "B",
+   "x": -1.5,
+   "y": 31.5,
+   "angle": 180
+  },
+  {
+   "axis": "B",
+   "x": 41.5,
+   "y": -1.5,
+   "angle": 0
+  },
+  {
+   "axis": "A",
+   "x": -1.5,
+   "y": -1.5,
+   "angle": 90
+  },
+  {
+   "axis": "A",
+   "x": 41.5,
+   "y": 31.5,
+   "angle": 270
+  }
+ ],
+ "roads": {
+  "ns": [
+   0,
+   40.0
+  ],
+  "eo": [
+   0,
+   30.0
+  ],
+  "note": "rue nord-sud (axe B) entre x=0 et 40 m ; avenue est-ouest (axe A) entre y=0 et 30 m"
+ },
+ "detecteur": "mouvement"
+}
